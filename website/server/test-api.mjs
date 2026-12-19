@@ -21,7 +21,8 @@ async function run(token,name){
  return api({method:'POST',body:{token,name}},{setHeader(){},json(data){return data},status(n){throw Error(String(n))}})
 }
 try{
- assert.equal(await run('','Nut'),null)
+ assert.equal((await run('','  nUt  ')).displayName,'นัท')
+ assert.equal(await run('','unknown'),null)
  assert.equal(await run(token,'  '),null)
  assert.equal(await run('Y'.repeat(43),'Nut'),null)
  assert.equal(await run(token,'ฝน'),null)

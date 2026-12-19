@@ -1,9 +1,22 @@
 import { createClient } from '@supabase/supabase-js'
 import { createHash } from 'node:crypto'
-import { normalize, present } from '../server/lookup.js'
+import { normalize, present, indexOfLetters } from '../server/lookup.js'
+import demo from '../server/demo.js'
+
+// Only the fictional examples are available from the homepage.
+const demoIndex = indexOfLetters(demo)
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store')
   const { token, name } = req.body || {}
+  if (
+    req.method === 'POST' &&
+    token === '' &&
+    typeof name === 'string' &&
+    name.length <= 120 &&
+    normalize(name)
+  ) {
+    return res.json(present(demoIndex.get(normalize(name))))
+  }
   if (
     req.method !== 'POST' ||
     typeof name !== 'string' ||
