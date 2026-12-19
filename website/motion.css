@@ -1,0 +1,153 @@
+.word b span {
+  display: inline-block;
+}
+body[data-phase='intro'] #stage.flyby {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+body[data-phase='intro'] main {
+  pointer-events: none;
+}
+body[data-phase='intro'] #light {
+  opacity: 0;
+}
+form {
+  position: relative;
+}
+form:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: #b9e8ff;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.56s;
+}
+form:focus-within:after {
+  transform: scaleX(1);
+}
+.reel {
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  border: none;
+  color: #ffe3b8;
+  background: radial-gradient(
+    ellipse at 24% 27%,
+    #ec9e50,
+    #702327 42%,
+    #240912 76%
+  );
+  overflow: hidden;
+}
+.reel canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  background-size: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.reel.full canvas,
+[data-quality='fallback'] .reel canvas {
+  background-size: contain;
+}
+.reel.full canvas {
+  animation: through 0.83s both;
+}
+@keyframes through {
+  0%,
+  70% {
+    filter: none;
+  }
+  100% {
+    filter: brightness(1.12);
+  }
+}
+.reel div,
+.reel p,
+#filmClose {
+  position: absolute;
+  z-index: 2;
+  background: #220818db;
+  padding: 8px 16px;
+}
+#filmClose {
+  top: 4%;
+  right: 5%;
+}
+.reel div {
+  display: flex;
+  gap: 28px;
+  bottom: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.reel p {
+  bottom: 1%;
+  left: 5%;
+  width: 90%;
+  text-align: center;
+  max-height: 12%;
+  overflow: auto;
+}
+.topline {
+  gap: 10px;
+}
+#stage {
+  transition: filter 0.5s;
+}
+[data-phase='home'] #light {
+  transition: translate 0.9s ease-out;
+}
+[data-phase='found'] #light {
+  filter: brightness(1.75);
+}
+[data-phase='journey'] #backdrop {
+  animation: wash 1.15s both;
+}
+@keyframes wash {
+  from {
+    filter: brightness(2.2) saturate(0.3);
+  }
+}
+[data-phase='final'][data-theme='universe'] #backdrop {
+  background:
+    linear-gradient(0deg, #fda96188, transparent 66%),
+    url(/film/night-train.webp) center/cover;
+}
+[data-theme='universe'][data-phase='ending'] #backdrop {
+  background:
+    linear-gradient(100deg, #ffad5477, #0d1736aa 59%, #081127),
+    url(/film/night-train.webp) center/cover;
+}
+[data-phase='opening'] .title {
+  animation: write 0.84s both;
+}
+@keyframes write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (max-width: 759px) {
+  .topline button {
+    font-size: 14px;
+  }
+  .topline {
+    gap: 7px;
+  }
+  .reel div {
+    bottom: 19%;
+  }
+}

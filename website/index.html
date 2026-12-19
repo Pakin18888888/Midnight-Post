@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="th">
+  <head><style>#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#030509}#loading div{font:52px Georgia}html{background:#030509;color:#f5faff}body[data-phase=loading]>:not(#loading,#bypass){visibility:hidden}</style>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,interactive-widget=resizes-content"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:image" content="/envelope.png" />
+    <meta property="og:title" content="จดหมายปีใหม่" />
+    <link rel="icon" href="data:," />
+    <title>Midnight Post — One Wish at Midnight</title>
+  </head>
+  <body data-phase="loading">
+    <div id="backdrop"></div>
+    <canvas id="light"></canvas>
+    <header>
+      <div class="brand">
+        <svg
+          width="36"
+          height="26"
+          viewBox="0 0 42 30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <path
+            d="M11 7H40V26H11Z M11 7L25 18 40 7M1 12H8M3 17H8M5 22H8"
+          /></svg
+        >ไปรษณีย์เที่ยงคืน
+      </div>
+      <div id="clock"><small></small> <strong>23:59</strong></div>
+      <button id="sound" aria-label="เปิดเสียง"></button>
+    </header>
+    <div id="stage"><div id="still"></div></div>
+    <main></main>
+    <div id="grain"></div>
+    <div id="loading">
+      <div>✦</div>
+      <progress max="1" value="0"></progress><output>0%</output>
+    </div>
+    <button id="bypass">ข้ามบทนำ ↗</button>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
