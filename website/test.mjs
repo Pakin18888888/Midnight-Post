@@ -1,3 +1,4 @@
+import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import demo from './server/demo.js'
@@ -6,11 +7,15 @@ assert.throws(() =>
   indexOfLetters([...demo, { ...demo[1], aliases: ['  nUt ', 'x', 'y'] }]),
 )
 assert.equal(normalize('  a   B '), 'a b')
+import { mkdirSync } from 'node:fs'
+mkdirSync('shots/phase09', { recursive: true })
+const server = await createServer({ server: { port: 5219, hmr: false } })
+await server.listen()
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--enable-unsafe-swiftshader'],
 })
-const url = 'http://127.0.0.1:5180/'
+const url = 'http://127.0.0.1:5219/'
 const errors = []
 try {
   for (const run of [0, 1, 2]) {
@@ -33,7 +38,7 @@ try {
       })
     await page.goto(url)
     await page.waitForSelector('#loading', { state: 'detached' })
-    assert.equal(await page.locator('#stage .model').count(), fallback ? 0 : 1)
+    await page.waitForSelector('canvas')
     const click = async (s) => {
       if (s === 'next') await page.waitForTimeout(320)
       await page.click('#' + s)
@@ -41,29 +46,33 @@ try {
     const shot = async (n) => {
       if (!run) {
         await page.waitForTimeout(1550)
-        await page.screenshot({ path: 'shots/motion/' + n + '.jpg' })
+        await page.screenshot({ path: 'shots/phase09/' + n + '.jpg' })
       }
     }
-    if (!fallback) {
+    if (!run) {
       for (const row of demo)
         for (const name of row.aliases) {
           const result = await page.request.post(url + 'api/letter', {
-            data: { name },
+            data: { name, op: 'open' },
           })
-          assert.equal((await result.json()).displayName, row.displayName)
+          assert.equal(result.status(), 200, name)
+          assert.equal((await result.json())?.displayName, row.displayName)
         }
       for (const name of ['', 'นั', 'Nutty', 'ผิด'])
         assert.equal(
           await (
-            await page.request.post(url + 'api/letter', { data: { name } })
+            await page.request.post(url + 'api/letter', {
+              data: { name, op: 'open' },
+            })
           ).json(),
           null,
         )
       await page.fill('input', 'ผิด')
       await page.press('input', 'Enter')
-      await page.waitForSelector('#error:not(:empty)')
+      await page.waitForSelector('[role=alert]:not(:empty)')
     }
     for (const [i, row] of demo.entries()) {
+      if (run) await page.unroute('**/api/letter')
       const width = run === 2 ? 1280 : fallback ? 360 : [390, 768, 1120][i]
       await page.setViewportSize({ width, height: width === 1120 ? 720 : 800 })
       if (run)
@@ -76,43 +85,37 @@ try {
       await page.fill('input', i ? row.aliases[0] : '  nUt  ')
       await page.press('input', 'Enter')
       await page.waitForSelector('#open')
-      assert.equal(await page.textContent('h1'), 'ถึง' + row.displayName)
+      assert.equal(await page.textContent('h2'), 'ถึง' + row.displayName)
       await page.evaluate(() => {
         const b = document.querySelector('#open')
         b.click()
         b.click()
       })
-      await page.waitForSelector('#action')
+      await page.waitForSelector('.read')
       await shot(row.theme)
-      await click('action')
+      if (row.theme === 'arcade' && (await page.locator('#next').count()))
+        await click('next')
       await shot(row.theme + 'On')
-      if (row.theme === 'arcade' && (await page.locator('#story').count())) {
-        assert.equal(
-          await page.getAttribute('#story', 'aria-label'),
-          row.letter[1],
-        )
+      if (row.theme === 'arcade' && (await page.locator('.story p').count())) {
+        assert.equal(await page.textContent('.story p'), row.letter[1])
         await click('back')
       }
       if (await page.locator('#next').count()) {
         await click('next')
         await click('back')
-        await click('all')
-        assert((await page.textContent('article')).includes(row.letter[3]))
-        await click('back')
+        assert.equal(await page.locator('#all').count(), 0)
         for (let n = 0; n < 3; n++) {
           await click('next')
-          assert.equal(
-            await page.getAttribute('#story', 'aria-label'),
-            row.letter[n + 1],
-          )
+          assert.equal(await page.textContent('.story p'), row.letter[n + 1])
         }
       } else assert((await page.textContent('article')).includes(row.letter[3]))
-      await click('end')
+      await click((await page.locator('#end').count()) ? 'end' : 'next')
       await page.waitForSelector('#again')
       assert((await page.textContent('main')).includes(row.endingMessage))
-      assert.equal(await page.textContent('strong'), '00:00')
+      assert.equal(await page.textContent('header span'), '00:00')
       await shot(row.theme + 'End')
       await click(i ? 'again' : 'close')
+      await page.waitForSelector('input')
       assert.equal(await page.inputValue('input'), '')
       console.log(
         row.theme,
@@ -142,4 +145,5 @@ try {
 } finally {
   console.log(errors)
   await browser.close()
+  await server.close()
 }
