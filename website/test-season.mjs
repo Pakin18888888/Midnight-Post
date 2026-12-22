@@ -1,11 +1,13 @@
 import { createServer } from 'vite'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 process.env.MIDNIGHT_TEST = '1'
 const server = await createServer({ server: { port: 5228, hmr: false } })
 await server.listen()
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = process.argv.includes('--webkit')
+  ? await webkit.launch()
+  : await chromium.launch({ channel: 'chrome' })
 const url = 'http://127.0.0.1:5228/'
 try {
   const a = await browser.newPage(),
@@ -82,6 +84,64 @@ try {
   await a.click('.inbox summary')
   assert.equal(await a.textContent('.inbox article p'), 'test <b>reply</b>')
   assert.equal(await a.locator('.inbox article').count(), 1)
+  for (const width of [320, 390, 768]) {
+    await a.setViewportSize({ width, height: 820 })
+    assert(
+      await a.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    )
+    await a.click('#deskMenu')
+    assert.equal(await a.locator('#deskNav button:visible').count(), 9)
+    if (width === 390)
+      await a.screenshot({ path: 'shots/season/admin-nav.png' })
+    await a.click('#deskMenu')
+  }
+  await a.setViewportSize({ width: 390, height: 844 })
+  await a.screenshot({ path: 'shots/season/admin-mobile.png' })
+  await a.click('[data-photo="0"]')
+  const [download] = await Promise.all([
+    a.waitForEvent('download'),
+    a.click('.replyArt a'),
+  ])
+  await download.saveAs('shots/season/export.png')
+  await a.click('.replyArt button:last-child')
+  const sizes = await a.evaluate(async () => {
+    const { drawReply } = await import('/reply-image.js')
+    const sizes = []
+    for (const text of [
+      '',
+      'ขอบคุณที่อยู่ข้างกันมาตลอดนะ ปีหน้าไปเที่ยวด้วยกันอีกนะ',
+      'สวัสดี'.repeat(200),
+    ]) {
+      const blob = await drawReply({
+        name: 'ตัวอย่าง',
+        at: Date.now(),
+        text,
+        heart: true,
+      })
+      const img = await createImageBitmap(blob)
+      sizes.push([img.width, img.height])
+      if (sizes.length === 2) {
+        const c = document.createElement('canvas')
+        c.width = 432
+        c.height = 540
+        c.getContext('2d').drawImage(img, 0, 0, 432, 540)
+        window.samplePng = c.toDataURL()
+      }
+    }
+    return sizes
+  })
+  fs.writeFileSync(
+    'shots/season/sample.png',
+    Buffer.from(
+      (await a.evaluate(() => window.samplePng)).split(',')[1],
+      'base64',
+    ),
+  )
+  console.log(sizes)
+  assert(sizes[2][1] > 1350)
+  await a.click('#deskMenu')
   await a.click('[data-do=nav8]')
   await a.waitForSelector('.login')
   console.log('Login, reaction, reply, inbox, logout OK')

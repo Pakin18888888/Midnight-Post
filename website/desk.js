@@ -281,12 +281,28 @@ async function route(i) {
   await refresh();
   history.replaceState(null, "", "/admin/" + routes[i]);
   main.innerHTML =
-    "<aside><em>Midnight Post</em>" +
+    '<aside><div class="deskBrand"><em>Midnight Post</em><button id="deskMenu" aria-expanded="false" aria-controls="deskNav">☰　เมนู</button></div><div id="deskNav">' +
     labels.map((l, j) => btn("nav" + j, l)).join("") +
-    '</aside><div id="work"><h2>' +
+    '</div></aside><div id="work"><h2>' +
     labels[i] +
     '</h2><div id="panel"></div></div>';
   $("[data-do=nav" + i + "]").className = "active";
+  const menu = $("#deskMenu");
+  function toggleMenu(open) {
+    menu.setAttribute("aria-expanded", String(open));
+    menu.textContent = open ? "×　ปิดเมนู" : "☰　เมนู";
+    $("#deskNav").classList.toggle("expanded", open);
+  }
+  menu.onclick = () =>
+    toggleMenu(menu.getAttribute("aria-expanded") !== "true");
+  main.onkeydown = (e) => {
+    if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+      toggleMenu(false);
+      menu.focus();
+    }
+  };
+  $("#work").onpointerdown = () => toggleMenu(false);
+  window.scrollTo(0, 0);
   const panel = $("#panel");
   if (!i) {
     const visible = rows.filter((r) => r.draft.status !== "archived");
@@ -338,19 +354,35 @@ async function route(i) {
         "</summary>" +
         (inbox
           .map(
-            (m) =>
+            (m, j) =>
               "<article><b>" +
               esc(m.name) +
-              (m.heart ? " ♥" : "") +
-              "</b>　" +
+              (m.heart ? ' <span class="love">♥</span>' : "") +
+              "</b><time>" +
               date(m.at) +
-              "<p>" +
+              "</time><p>" +
               esc(m.text) +
-              "</p></article>",
+              '</p><button type="button" data-photo="' +
+              j +
+              '">↓　บันทึกเป็นรูป</button></article>',
           )
           .join("") || "ยังไม่มีคำตอบ") +
         "</details>",
     );
+    $(".inbox").onclick = async (e) => {
+      const button = e.target.closest("[data-photo]");
+      if (!button || button.disabled) return;
+      button.disabled = true;
+      try {
+        const { previewReply } = await import("./reply-image.js");
+        if (button.isConnected)
+          await previewReply(inbox[Number(button.dataset.photo)]);
+      } catch {
+        say("สร้างภาพไม่สำเร็จ ลองอีกครั้งนะ");
+      } finally {
+        button.disabled = false;
+      }
+    };
   }
   if ([1, 3, 6].includes(i)) list(i === 6);
   if (i === 2) edit();

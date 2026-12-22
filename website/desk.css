@@ -310,3 +310,196 @@ body.desk {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+#deskNav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+}
+.desk #deskNav button {
+  flex-shrink: 0;
+  justify-content: flex-start;
+}
+#deskMenu {
+  display: none;
+}
+.desk .inbox article {
+  max-height: none;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.inbox article:last-child {
+  padding-bottom: 0;
+}
+.inbox time {
+  display: block;
+  color: #bdb6db;
+  font-size: 13px;
+}
+.inbox .love {
+  color: #ff9fbb;
+}
+.desk .inbox p {
+  font-size: 17px;
+  margin: 10px 0;
+}
+.desk .inbox button {
+  margin: 0;
+  color: #eadfff;
+  border: 1px solid #65588e;
+  background: #332c54;
+}
+.inbox summary {
+  padding: 4px 0;
+  min-height: 40px;
+}
+.replyArt {
+  padding: 14px;
+  border: 1px solid #595078;
+  border-radius: 20px;
+  background: #191933;
+  color: white;
+  width: min(94vw, 440px);
+  max-height: 94dvh;
+  overflow: auto;
+}
+.replyArt::backdrop {
+  background: #080822cf;
+}
+.replyArt img {
+  width: 100%;
+  display: block;
+  border-radius: 10px;
+}
+.replyArt div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  position: sticky;
+  bottom: -14px;
+  background: #191933;
+  padding: 12px 0;
+}
+.replyArt a,
+.desk .replyArt button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #39365d;
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-height: 46px;
+  font: inherit;
+  text-decoration: none;
+  color: white;
+  margin: 0;
+}
+.replyArt a {
+  background: #d2c1ff;
+  color: #15112c;
+}
+@media (max-width: 850px) {
+  .desk aside {
+    display: block;
+    padding: env(safe-area-inset-top) 16px 0;
+    overflow: visible;
+    white-space: normal;
+    border-bottom: 1px solid #ffffff18;
+  }
+  .deskBrand {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 62px;
+  }
+  .desk aside em {
+    display: block;
+    margin: 0;
+    font-size: 27px;
+  }
+  .desk #deskMenu {
+    display: inline-flex;
+    margin: 0;
+    background: #302c50;
+    color: #eee6ff;
+    padding: 8px 14px;
+  }
+  #deskNav {
+    display: none;
+  }
+  #deskNav.expanded {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: calc(90dvh - 64px - env(safe-area-inset-top));
+    padding: 6px 0 14px;
+  }
+  .desk #deskNav button {
+    width: 100%;
+    margin: 0;
+    white-space: normal;
+    line-height: 1.5;
+    padding: 10px;
+    background-color: #242440;
+  }
+  .desk #deskNav button.active {
+    background: #d0baf8;
+  }
+  #work {
+    padding: 18px 16px calc(30px + env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+  .desk h2 {
+    margin-bottom: 12px;
+    font-size: 26px;
+  }
+  .desk .counts {
+    gap: 10px;
+    margin: 16px 0 24px;
+  }
+  .counts div {
+    margin: 0;
+    padding: 14px 16px;
+  }
+  .counts strong {
+    font-size: 42px;
+  }
+  .desk .inbox {
+    margin: 0 0 16px;
+    padding: 14px 16px;
+  }
+  .desk .inbox button {
+    width: 100%;
+  }
+  .desk section {
+    padding: 16px;
+  }
+  .desk :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .desk .save {
+    top: calc(62px + env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .desk .save button {
+    padding: 8px 10px;
+  }
+  .desk .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk iframe.wide {
+    width: 100%;
+    transform: none;
+  }
+}
+@media (max-width: 360px) {
+  #deskNav.expanded {
+    grid-template-columns: 1fr;
+  }
+}
