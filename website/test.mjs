@@ -7,8 +7,7 @@ assert.throws(() =>
   indexOfLetters([...demo, { ...demo[1], aliases: ['  nUt ', 'x', 'y'] }]),
 )
 assert.equal(normalize('  a   B '), 'a b')
-import { mkdirSync } from 'node:fs'
-mkdirSync('shots/phase09', { recursive: true })
+process.env.MIDNIGHT_TEST = '1'
 const server = await createServer({ server: { port: 5219, hmr: false } })
 await server.listen()
 const browser = await chromium.launch({
@@ -52,34 +51,40 @@ try {
     if (!run) {
       for (const row of demo)
         for (const name of row.aliases) {
-          const result = await page.request.post(url + 'api/letter', {
+          const result = await page.request.post(url + 'api/post', {
             data: { name, op: 'open' },
           })
           assert.equal(result.status(), 200, name)
-          assert.equal((await result.json())?.displayName, row.displayName)
+          assert.equal(
+            (await result.json()).letter?.displayName,
+            row.displayName,
+          )
         }
       for (const name of ['', 'นั', 'Nutty', 'ผิด'])
         assert.equal(
-          await (
-            await page.request.post(url + 'api/letter', {
-              data: { name, op: 'open' },
-            })
-          ).json(),
-          null,
+          (
+            await (
+              await page.request.post(url + 'api/post', {
+                data: { name, op: 'open' },
+              })
+            ).json()
+          ).letter,
+          undefined,
         )
       await page.fill('input', 'ผิด')
       await page.press('input', 'Enter')
       await page.waitForSelector('[role=alert]:not(:empty)')
     }
     for (const [i, row] of demo.entries()) {
-      if (run) await page.unroute('**/api/letter')
+      if (run) await page.unroute('**/api/post')
       const width = run === 2 ? 1280 : fallback ? 360 : [390, 768, 1120][i]
       await page.setViewportSize({ width, height: width === 1120 ? 720 : 800 })
       if (run)
-        await page.route('**/api/letter', async (route) => {
+        await page.route('**/api/post', async (route) => {
           const response = await route.fetch()
           const data = await response.json()
-          data.storyMode = row.storyMode === 'letter' ? 'cinematic' : 'letter'
+          data.letter.storyMode =
+            row.storyMode === 'letter' ? 'cinematic' : 'letter'
           await route.fulfill({ json: data })
         })
       await page.fill('input', i ? row.aliases[0] : '  nUt  ')
@@ -146,4 +151,5 @@ try {
   console.log(errors)
   await browser.close()
   await server.close()
+  await globalThis.__midnightPG?.close()
 }

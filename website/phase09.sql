@@ -1,0 +1,24 @@
+begin;
+create table admin_profiles(id uuid primary key, role text not null check(role='admin'));
+create table recipients(id uuid primary key, name text not null, relation text not null);
+create table recipient_aliases(alias text primary key, recipient uuid references recipients on delete cascade);
+alter table letters add column recipient uuid unique references recipients on delete cascade, add column draft jsonb, add column updated timestamptz default now(), add column access_mode text default 'name', add column pin text, add column starts timestamptz;
+alter table letters drop constraint if exists letters_aliases_check;
+alter table letters add check(cardinality(aliases) between 1 and 3);
+create table media_assets(id uuid primary key, owner uuid references letters on delete cascade, path text unique, created timestamptz default now());
+create table letter_scenes(id uuid primary key default gen_random_uuid(), owner uuid references letters on delete cascade, position int, data jsonb, unique(owner,position));
+create table scene_media(scene uuid references letter_scenes on delete cascade, asset uuid references media_assets,primary key(scene,asset));
+create table share_links(owner uuid primary key references letters on delete cascade, digest text unique, secret text, enabled boolean default true, created timestamptz default now(), expires timestamptz, cap int, reads int default 0, first_read timestamptz,last_read timestamptz);
+create table site_settings(id text primary key,value jsonb);
+create table attempts(id text primary key,n int,until_time timestamptz);
+create index on media_assets(owner);
+create index on letters(updated);
+insert into recipients select id,payload->>'displayName',case payload->>'theme' when 'memory' then 'best_friend' when 'universe' then 'partner' else 'close_friend' end from letters;
+update letters set recipient=id,draft=payload||jsonb_build_object('aliases',aliases,'status',case when active then 'published' else 'draft' end,'access','name');
+insert into recipient_aliases select lower(regexp_replace(trim(normalize(a,NFC)),'[[:space:]]+',' ','g')),id from letters cross join unnest(aliases) a;
+insert into share_links(owner,digest) select id,token_hash from letters;
+do $$ declare t text; begin foreach t in array array['admin_profiles','recipients','recipient_aliases','letters','letter_scenes','media_assets','scene_media','share_links','site_settings','attempts'] loop
+execute format('alter table %I enable row level security',t);
+execute format('revoke all on %I from public,anon,authenticated',t);
+end loop; end $$;
+commit;

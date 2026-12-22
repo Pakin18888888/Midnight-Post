@@ -1,0 +1,292 @@
+body.desk {
+  background: #101126;
+  color: #f5f3ff;
+  font-size: 15px;
+}
+.desk:after {
+  display: none;
+}
+.desk main {
+  max-width: 1650px;
+  margin: auto;
+}
+.desk aside {
+  position: fixed;
+  width: 215px;
+  padding: 38px 18px;
+  height: 100vh;
+  background: #191933;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.desk em {
+  font-size: 32px;
+  display: block;
+  margin-bottom: 25px;
+  color: #f4c19e;
+}
+.desk h2 {
+  font-size: 30px;
+  margin-bottom: 30px;
+}
+.desk button {
+  font-size: 14px;
+  border: 0;
+  border-radius: 9px;
+  background: #39365d;
+  margin: 4px;
+  padding: 9px 15px;
+}
+.desk aside button {
+  background: none;
+  text-align: left;
+}
+.desk button:is(:hover, .active, [data-do='publish']),
+.login button:first-of-type {
+  background: #c9b5f4;
+  color: #191632;
+}
+.desk :is(input, textarea, select) {
+  border: 1px solid #444162;
+  background: #14152d;
+  border-radius: 8px;
+  margin: 4px 0 14px;
+  padding: 10px;
+  width: 100%;
+  min-height: 44px;
+}
+.desk textarea {
+  min-height: 125px;
+}
+.desk input[type='checkbox'] {
+  width: auto;
+  vertical-align: middle;
+  margin-right: 10px;
+}
+.desk label,
+.desk small {
+  color: #ccc7e8;
+}
+.desk section,
+.counts div,
+.login {
+  display: block;
+  min-height: auto;
+  background: #20203b;
+  padding: 22px;
+  margin: 13px 0;
+  border-radius: 13px;
+}
+.desk p {
+  font-size: 15px;
+}
+.desk h3 {
+  margin: 8px 0;
+}
+.desk output:not(:empty):not(.fxTools output) {
+  position: fixed;
+  bottom: 16px;
+  right: 15px;
+  background: #ffcfb6;
+  color: #22132e;
+  padding: 12px;
+  z-index: 20;
+}
+.login {
+  max-width: 420px;
+  margin: 16vh auto;
+  padding: 36px;
+}
+#work {
+  margin-left: 215px;
+  padding: 5vh 4vw;
+}
+.counts,
+.editor,
+.filters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.counts strong {
+  display: block;
+  color: #ffbf91;
+  font: 54px 'Instrument Serif';
+}
+.editor,
+.filters {
+  grid-template-columns: 1fr 1fr;
+}
+.monitor,
+.save {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  background: #101126;
+  padding: 12px 0;
+  z-index: 2;
+}
+.desk iframe {
+  display: block;
+  width: 100%;
+  max-width: 390px;
+  height: 76vh;
+  border: 1px solid #676287;
+  border-radius: 15px;
+  margin: 14px auto;
+}
+.desk iframe.wide {
+  max-width: none;
+  width: 150%;
+  transform-origin: top left;
+  transform: scale(0.6666);
+}
+#drop {
+  display: block;
+  padding: 18px;
+  border: 1px dashed #b697dd;
+}
+@media (max-width: 850px) {
+  .desk aside {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: auto;
+    overflow: auto;
+    flex-direction: row;
+    white-space: nowrap;
+    z-index: 5;
+    padding: 6px;
+  }
+  .desk aside em {
+    display: none;
+  }
+  #work {
+    margin: 0;
+    padding: 16px;
+  }
+  .editor {
+    display: block;
+  }
+  .counts {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .save {
+    top: 61px;
+  }
+  .monitor {
+    position: static;
+  }
+  .login {
+    margin: 12vh 12px;
+  }
+}
+
+.editor,
+#fields,
+.monitor {
+  min-width: 0;
+}
+.desk .editor {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.desk textarea[name='text'],
+.desk textarea[name='endingMessage'] {
+  display: block;
+  margin-bottom: 0;
+  resize: vertical;
+  font:
+    16px/1.75 'Noto Sans Thai',
+    sans-serif;
+}
+.palette {
+  padding: 14px;
+  background: #17172f;
+  border-radius: 12px;
+  margin: 8px 0 20px;
+  border: 1px solid #454263;
+}
+.fxHead,
+.fxButtons,
+.fxChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.fxHead {
+  justify-content: space-between;
+}
+.fxStatus {
+  display: block;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.desk .palette button {
+  margin: 0;
+  padding: 7px 12px;
+  min-height: 40px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.desk .palette button[aria-pressed='true'] {
+  background: #dcc6ff;
+  color: #191632;
+}
+.desk .palette button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
+.fxTools {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.fxTools label {
+  font-size: 13px;
+  min-width: 0;
+}
+.fxTools output {
+  color: #ffe1ae;
+}
+.desk .fxTools input {
+  accent-color: #dac3ff;
+  padding: 0;
+  margin: 0;
+  display: block;
+  min-width: 0;
+}
+.desk .fxTools input[type='color'] {
+  padding: 4px;
+}
+.desk .fxChips button {
+  border-left: 4px solid var(--chip);
+  max-width: 100%;
+}
+.fxExample {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 2;
+  margin-top: 12px;
+  border-top: 1px solid #494366;
+  padding: 14px 4px 4px;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 17px;
+}
+@media (max-width: 520px) {
+  .desk #fields section {
+    padding: 12px;
+  }
+  .palette {
+    padding: 10px;
+  }
+  .desk .palette button {
+    min-height: 44px;
+    padding: 6px 9px;
+  }
+}

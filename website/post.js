@@ -6,27 +6,26 @@ export const $ = (s) => document.querySelector(s),
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('"', '&quot;')
-export async function api(op, { token = '', name = '' }) {
-  if (op === 'status') return { closed: !/^[-_a-zA-Z0-9]{43}$/.test(token) }
-  if (op !== 'open') throw new Error('ไม่รองรับคำขอนี้')
-  const res = await fetch('/api/letter', {
+export async function api(op, data = {}, token = '') {
+  const r = await fetch('/api/post', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
     cache: 'no-store',
-    body: JSON.stringify({ name, token }),
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + token,
+    },
+    body: JSON.stringify({ ...data, op }),
   })
-  if (!res.ok) throw new Error('เปิดจดหมายไม่ได้ในตอนนี้ ลองใหม่อีกครั้งนะ')
-  const row = await res.json()
-  if (!row) return { letter: null }
-  const text = Array.isArray(row.letter) ? row.letter : [row.letter]
-  const scenes = (row.scenes?.length ? row.scenes : text.map(() => ({}))).map(
-    (s, i) => ({
-      ...s,
-      text: s.text ?? text[s.index ?? i] ?? '',
-      src: row.images?.[i],
-      caption: row.imageCaptions?.[i],
-    }),
-  )
-  return { letter: { ...row, scenes } }
+  if (!r.ok)
+    throw Error(
+      {
+        401: 'กรุณาเข้าสู่ระบบอีกครั้ง',
+        403: 'ไม่มีสิทธิ์ผู้ดูแล',
+        409: 'ชื่อค้นหาซ้ำ',
+        429: 'ลองใหม่ในอีกหนึ่งนาที',
+      }[r.status] || 'ตรวจสอบข้อมูลและการเชื่อมต่ออีกครั้ง',
+    )
+  return r.json()
 }
-import('./read.js')
+if (location.pathname.startsWith('/admin')) import('./desk.js')
+else import('./read.js')
