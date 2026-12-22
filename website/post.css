@@ -860,3 +860,214 @@ main strong.fx-Sparkle {
     text-decoration: underline;
   }
 }
+.solstice {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: radial-gradient(
+    ellipse at 50% 110%,
+    #ffbf91 0%,
+    #c573a4 20%,
+    #593b92 42%,
+    #202451 65%,
+    #100d29 88%
+  );
+  isolation: isolate;
+}
+.solstice:before,
+.solstice:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #29204d;
+  clip-path: polygon(
+    0 66%,
+    12% 80%,
+    21% 74%,
+    36% 91%,
+    58% 96%,
+    75% 84%,
+    81% 87%,
+    100% 65%,
+    100% 100%,
+    0 100%
+  );
+  z-index: -1;
+}
+.solstice:after {
+  background: #100d29;
+  transform: scaleX(-1);
+  clip-path: polygon(
+    0 78%,
+    12% 86%,
+    25% 89%,
+    38% 99%,
+    54% 100%,
+    83% 87%,
+    92% 89%,
+    100% 83%,
+    100% 100%,
+    0 100%
+  );
+}
+.solstice .waitBody {
+  padding: 40px 12px;
+  max-width: 100vw;
+}
+.solstice svg {
+  display: block;
+  margin: 2vh auto;
+  width: min(80vw, 39vh, 370px);
+  filter: drop-shadow(0 0 18px #ffaf82aa);
+}
+.solstice small {
+  letter-spacing: 0.15em;
+  color: #ffdab4;
+}
+.solstice h1 {
+  font:
+    600 clamp(25px, 4.4vw, 62px)/1.5 'Noto Serif Thai',
+    serif;
+  margin: 0;
+}
+.solstice p,
+.solstice footer {
+  text-shadow: 0 1px 5px #221341;
+  font-size: clamp(13px, 2vw, 17px);
+  margin: 8px 0;
+  color: #fff0ed;
+}
+.digits {
+  display: flex;
+  justify-content: center;
+  gap: clamp(9px, 3vw, 48px);
+  margin: 4vh auto;
+  font-size: 14px;
+}
+.digits b {
+  display: block;
+  min-width: 1.45em;
+  font:
+    400 clamp(42px, 11vw, 102px)/1.12 'Instrument Serif',
+    serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 24px #ffd5ac;
+}
+.mapSky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -2;
+  background:
+    radial-gradient(#fff9 1px, transparent 1.5px) 30px 8px/151px 117px,
+    radial-gradient(#ffd9b777 1px, transparent 1.5px) 3px 45px/99px 143px;
+}
+.mapSky i {
+  position: absolute;
+  width: 24vw;
+  height: 2px;
+  left: -30%;
+  top: 38%;
+  background: linear-gradient(90deg, transparent, #fff3cd);
+  box-shadow: 0 0 12px #ffc28870;
+  transform: rotate(-18deg);
+}
+.mapSky i:nth-child(2) {
+  top: 60%;
+  animation-delay: -4s;
+}
+.mapSky i:nth-child(3) {
+  top: 29%;
+  animation-delay: -7s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mapSky i {
+    animation: postFlight 11s infinite ease-in;
+  }
+  .solstice svg {
+    animation: postMoon 6s ease-in-out infinite alternate;
+  }
+  .responses button[aria-pressed='true'] {
+    animation: postPulse 0.65s ease-out;
+  }
+  @keyframes postFlight {
+    40%,
+    100% {
+      transform: translate(145vw, -34vh) rotate(-18deg);
+    }
+  }
+  @keyframes postMoon {
+    to {
+      transform: translateY(-9px) rotate(5deg);
+      filter: drop-shadow(0 0 30px #ffcba3);
+    }
+  }
+  @keyframes postPulse {
+    40% {
+      transform: rotate(-4deg) scale(1.1);
+      box-shadow: 0 0 36px #ff94ca;
+    }
+  }
+}
+.responses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+  align-items: center;
+}
+.responses button,
+.replyBox button {
+  border-radius: 40px;
+  border: 1px solid #ffc6cc77;
+  padding: 10px 16px;
+  background: #201739de;
+  color: #fff1e3;
+  font: inherit;
+  cursor: pointer;
+  min-height: 46px;
+}
+.responses button[aria-pressed='true'] {
+  color: #ffaec6;
+}
+.responses small:not(:empty) {
+  width: 100%;
+}
+.replyBox {
+  width: min(90vw, 440px);
+  background: #231d44;
+  color: #fff5e9;
+  border: 1px solid #cabafa77;
+  border-radius: 22px;
+  padding: 24px;
+}
+.replyBox::backdrop {
+  background: #0f092abb;
+  backdrop-filter: blur(5px);
+}
+.replyBox textarea {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 12px;
+  background: #100d29;
+  color: white;
+  font: inherit;
+  border-radius: 10px;
+}
+.replyBox button:first-of-type {
+  background: #ffdab4;
+  color: #100d29;
+  margin-right: 8px;
+}
+@media (max-width: 740px) {
+  .responses {
+    justify-content: center;
+  }
+  .responses button {
+    font-size: 15px;
+  }
+}

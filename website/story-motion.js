@@ -50,11 +50,27 @@ export function direct(canvas, k, index, count, long, end, reduced) {
     frame: end ? count : long ? 0 : index,
   }
   if (reduced) Object.assign(take, pose, { p: to })
-  return gsap.to(take, {
+  const family = Math.floor(k / 3)
+  const journey = gsap.timeline()
+  if (!reduced && same && !long) {
+    const accent = [
+      { zoom: take.zoom * 0.93, lift: -0.025 },
+      { lift: 0.078, zoom: take.zoom * 1.035 },
+      { zoom: take.zoom * 1.065, lift: 0.026 },
+    ][family]
+    journey.to(take, {
+      ...accent,
+      duration: end ? 0.36 : [0.14, 0.29, 0.4][family],
+      ease: 'sine.inOut',
+    })
+  }
+  return journey.to(take, {
     ...pose,
     p: to,
     duration: reduced ? 0 : end ? 3.6 : 1.65 + Math.abs(to - take.p) * 1.3,
-    ease: end ? 'power2.inOut' : 'sine.inOut',
+    ease: end
+      ? ['power3.inOut', 'sine.inOut', 'power2.inOut'][family]
+      : ['power2.out', 'sine.inOut', 'power1.inOut'][family],
   })
 }
 export function cast(c, take, X, Y, u, t, tools) {

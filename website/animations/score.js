@@ -2,7 +2,7 @@ let audio
 export function connect(ctx) {
   audio = ctx
 }
-export function cue(kind) {
+export function cue(kind, preset = 0) {
   const c = audio
   if (!c || c.state !== 'running' || document.hidden) return
   const [freq, end, time, volume, noise] = {
@@ -16,12 +16,34 @@ export function cue(kind) {
     light: [890, 1780, 0.72, 0.02],
     year: [523, 524, 1.6, 0.05],
   }[kind]
+  const melody = [
+    [523, 659, 784, 1046, 1318],
+    [440, 554, 659, 880],
+    [392, 587, 784, 988],
+    [440, 659, 740, 880, 1108],
+    [349, 523, 659, 698],
+    [392, 494, 587, 880],
+    [330, 494, 659, 740, 988],
+    [294, 440, 554, 659],
+    [262, 392, 494, 587, 784, 988],
+  ][preset] || [523, 659, 784, 1046]
   const count =
-    kind === 'projector' ? 7 : kind === 'year' ? 4 : kind === 'clock' ? 3 : 1
+    kind === 'projector'
+      ? 7
+      : kind === 'year'
+        ? melody.length
+        : kind === 'clock'
+          ? 3
+          : 1
   for (let i = 0; i < count; i++) {
     const t =
         c.currentTime +
-        i * (kind === 'clock' ? 0.7 : kind === 'year' ? 0.24 : 0.115),
+        i *
+          (kind === 'clock'
+            ? 0.7
+            : kind === 'year'
+              ? [0.135, 0.23, 0.33][Math.floor(preset / 3)] || 0.24
+              : 0.115),
       gain = c.createGain()
     let src, filter
     if (noise) {
@@ -38,7 +60,7 @@ export function cue(kind) {
       filter.type = 'bandpass'
       src.connect(filter)
     } else filter = src = c.createOscillator()
-    const f = kind === 'year' ? [523, 659, 784, 1046][i] : freq
+    const f = kind === 'year' ? melody[i] : freq
     filter.frequency.setValueAtTime(f, t)
     filter.frequency.exponentialRampToValueAtTime(
       kind === 'year' ? f : end,

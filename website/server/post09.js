@@ -1,3 +1,4 @@
+import { gate, feedback, ticket, validateSettings } from './season.js'
 import fs from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import {
@@ -84,7 +85,7 @@ export function service(q, transaction, local) {
         auth = req.headers.authorization?.slice(7)
       const ip =
         req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress
-      if (['open', 'login', 'status'].includes(op)) {
+      if (['open', 'login', 'status', 'reply'].includes(op)) {
         const [limit] = await q(
           "insert into attempts values($1,1,now()+interval '1 minute') on conflict(id) do update set n=case when attempts.until_time<now() then 1 else attempts.n+1 end,until_time=case when attempts.until_time<now() then excluded.until_time else attempts.until_time end returning n",
           [hash(ip + op)],
@@ -93,6 +94,46 @@ export function service(q, transaction, local) {
           limit.n <= (op === 'status' ? 60 : op === 'open' && local ? 100 : 20),
           429,
         )
+      }
+      if (['gate', 'open', 'status', 'reply'].includes(op)) {
+        const clock = gate(
+          (await q("select value from site_settings where id='site'"))[0]
+            ?.value,
+        )
+        if (op === 'gate') return send(clock)
+        if (clock.opensAt) return send({ waiting: true })
+      }
+      if (op === 'reply') {
+        await transaction(async (t) => {
+          const uid = String(b.ticket).split('.')[0]
+          check(/^[a-f0-9-]{36}$/.test(uid), 403)
+          const [r] = await t(
+            'select l.*,s.enabled,s.digest,s.expires from letters l left join share_links s on s.owner=l.id where l.id=$1 for update of l',
+            [uid],
+          )
+          check(
+            r?.active &&
+              (!r.expires || new Date(r.expires) > new Date()) &&
+              (r.access_mode === 'public' || r.enabled),
+            403,
+          )
+          const old = (
+            await t('select messages from responses where owner=$1', [uid])
+          )[0]?.messages
+          const messages = feedback(
+            b,
+            r.id,
+            +new Date(r.updated),
+            r.access_mode === 'public' ? '' : r.digest,
+            old,
+          )
+          check(messages, 403)
+          await t(
+            'insert into responses values($1,$2) on conflict(owner) do update set messages=excluded.messages',
+            [uid, JSON.stringify(messages)],
+          )
+        })
+        return send({ ok: true })
       }
       if (op === 'config')
         return send(
@@ -175,6 +216,11 @@ export function service(q, transaction, local) {
         )
         return send({
           letter: {
+            replyTicket: ticket(
+              owner,
+              +new Date(result.row.updated),
+              result.row.access_mode === 'public' ? '' : result.row.digest,
+            ),
             displayName: d.displayName,
             theme: d.theme,
             storyMode: d.storyMode,
@@ -209,7 +255,7 @@ export function service(q, transaction, local) {
       }
       if (op === 'list') {
         const rows = await q(
-          'select l.id,l.draft,l.active,l.updated,r.relation,s.* from letters l join recipients r on r.id=l.recipient left join share_links s on s.owner=l.id order by updated desc',
+          'select l.id,l.draft,l.active,l.updated,r.relation,s.*,(select messages from responses where owner=l.id) as messages from letters l join recipients r on r.id=l.recipient left join share_links s on s.owner=l.id order by updated desc',
         )
         for (const r of rows) {
           if (r.secret) r.token = seal(r.secret, true)
@@ -225,6 +271,7 @@ export function service(q, transaction, local) {
         })
       }
       if (op === 'settings') {
+        check(validateSettings(b.settings))
         await q(
           "insert into site_settings values('site',$1) on conflict(id) do update set value=excluded.value",
           [JSON.stringify(b.settings)],

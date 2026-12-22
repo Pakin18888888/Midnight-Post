@@ -1,3 +1,4 @@
+import { gate, feedback, ticket, validateSettings } from "./season.js";
 import {
   randomUUID,
   randomBytes,
@@ -26,6 +27,27 @@ function link(r, b) {
 export async function office(state, b, db) {
   const { rows, assets } = state,
     { id, op } = b;
+  if (["open", "status", "reply"].includes(op) && gate(state.settings).opensAt)
+    return [{ waiting: true }];
+  if (op === "reply") {
+    const r = rows.find((x) => x.id === String(b.ticket).split(".")[0]);
+    check(
+      r?.active &&
+        !(Date.parse(r.expires) <= Date.now()) &&
+        (r.draft.access === "public" || (r.enabled && r.token)),
+      403,
+    );
+    const messages = feedback(
+      b,
+      r.id,
+      r.rev,
+      r.draft.access === "public" ? "" : r.token,
+      r.messages,
+    );
+    check(messages, 403);
+    r.messages = messages;
+    return [{ ok: true }, true];
+  }
   const bucket = db.storage.from("midnight-images");
   async function media(owner, asset) {
     if (!asset || !assets.some((a) => a.id === asset && a.owner === owner))
@@ -99,6 +121,7 @@ export async function office(state, b, db) {
     return [
       {
         letter: {
+          replyTicket: ticket(r.id, r.rev, d.access === "public" ? "" : token),
           displayName,
           theme,
           storyMode,
@@ -123,6 +146,7 @@ export async function office(state, b, db) {
       },
     ];
   if (op === "settings") {
+    check(validateSettings(b.settings));
     state.settings = b.settings;
     return [{}, true];
   }

@@ -83,7 +83,7 @@ try {
         await page.route('**/api/post', async (route) => {
           const response = await route.fetch()
           const data = await response.json()
-          data.letter.storyMode =
+          if(data.letter) data.letter.storyMode =
             row.storyMode === 'letter' ? 'cinematic' : 'letter'
           await route.fulfill({ json: data })
         })

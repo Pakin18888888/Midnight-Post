@@ -22,10 +22,11 @@ export async function api(op, data = {}, token = '') {
         401: 'กรุณาเข้าสู่ระบบอีกครั้ง',
         403: 'ไม่มีสิทธิ์ผู้ดูแล',
         409: 'ชื่อค้นหาซ้ำ',
-        429: 'ลองใหม่ในอีกหนึ่งนาที',
+        412: 'ข้อมูลเปลี่ยนไป กรุณาโหลดใหม่ก่อนบันทึก',
+        429: 'ลองใหม่ในอีกสักครู่',
       }[r.status] || 'ตรวจสอบข้อมูลและการเชื่อมต่ออีกครั้ง',
     )
   return r.json()
 }
 if (location.pathname.startsWith('/admin')) import('./desk.js')
-else import('./read.js')
+else import('./season.js').then((m) => m.start())

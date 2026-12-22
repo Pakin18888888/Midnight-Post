@@ -1,0 +1,74 @@
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+process.env.MIDNIGHT_TEST = '1'
+const server = await createServer({ server: { port: 5228, hmr: false } })
+await server.listen()
+const browser = await chromium.launch({ channel: 'chrome' })
+const url = 'http://127.0.0.1:5228/'
+try {
+  const a = await browser.newPage(),
+    p = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+    })
+  for (const page of [a, p]) {
+    page.setDefaultTimeout(12000)
+    page.on('pageerror', (e) => console.log(e.message))
+  }
+  await a.goto(url + 'admin/login')
+  await a.fill('[name=email]', 'admin@localhost.test')
+  await a.fill(
+    '[name=password]',
+    fs.readFileSync('../.midnight-local/test-only/login.txt', 'utf8'),
+  )
+  await a.click('.login button')
+  await a.click('[data-do=nav7]')
+  await a.selectOption('[name=scheduled]', 'on')
+  await a.fill(
+    '[name=opensAt]',
+    new Date(Date.now() + 10 * 86400000 + 25200000).toISOString().slice(0, 16),
+  )
+  a.on('dialog', (d) => d.accept())
+  await a.click('[data-do=settings]')
+  await a.waitForSelector('output:not(:empty)')
+  await p.goto(url + 'l/test')
+  await p.waitForSelector('.digits')
+  await p.screenshot({ path: 'shots/season/wait.png' })
+  const post = async (data) =>
+    (await p.request.post(url + 'api/post', { data })).json()
+  assert.equal((await post({ op: 'open', name: 'Nut' })).waiting, true)
+  console.log('Gate OK')
+  await a.selectOption('[name=scheduled]', 'off')
+  await Promise.all([
+    a.waitForResponse((r) => r.url().endsWith('api/post')),
+    a.click('[data-do=settings]'),
+  ])
+  await p.reload()
+  await p.waitForSelector('canvas')
+  await p.goto(url)
+  await p.fill('input', 'Nut')
+  await p.press('input', 'Enter')
+  await p.click('#open')
+  for (let i = 0; i < 3; i++) await p.click('#next')
+  await p.click((await p.locator('#end').count()) ? '#end' : '#next')
+  await p.click('.responses button:first-child')
+  await p.waitForSelector('.responses [aria-pressed=true]')
+  await p.click('.responses button:nth-child(2)')
+  await p.fill('textarea', 'test <b>reply</b>')
+  await p.click('.replyBox button')
+  await p.waitForSelector('.responses button:nth-child(2):disabled')
+  await p.screenshot({ path: 'shots/season/reply.png' })
+  await a.click('[data-do=nav0]')
+  await a.click('.inbox summary')
+  assert.equal(await a.textContent('.inbox article p'), 'test <b>reply</b>')
+  assert.equal(await a.locator('.inbox article').count(), 1)
+  await a.click('[data-do=nav8]')
+  await a.waitForSelector('.login')
+  console.log('Login, reaction, reply, inbox, logout OK')
+} finally {
+  await browser.close()
+  await server.close()
+  await globalThis.__midnightPG?.close()
+}

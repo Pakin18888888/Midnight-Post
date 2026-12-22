@@ -1,3 +1,4 @@
+import { responses } from './season.js'
 import { emphasis } from './highlights.js'
 import { musicContext, soundtrack } from './animations/music.js'
 import { direct } from './story-motion.js'
@@ -27,7 +28,7 @@ let current,
 const button = (id, label) =>
   '<button id="' + id + '">' + esc(label) + '</button>'
 main.innerHTML =
-  '<canvas></canvas><header>✧　ไปรษณีย์เที่ยงคืน <span>23:59</span>' +
+  '<canvas></canvas><header>✧　คืนส่งดาว <span>23:59</span>' +
   button('sound', 'เปิดเสียง') +
   '</header><div id="view"></div>'
 const canvas = $('canvas'),
@@ -159,6 +160,7 @@ async function home() {
     } catch {
       status.closed = true
     }
+  if (status.waiting) return reset()
   if (status.closed || status.starts) {
     view.innerHTML =
       '<section><h2>' +
@@ -211,6 +213,7 @@ async function home() {
         pin: $('#pin')?.value,
         token,
       })
+      if (result.waiting) return reset()
       if (!result.letter)
         throw Error(
           'เหมือนว่าจดหมายฉบับนี้กำลังรอใครบางคนอยู่นะ ลองตรวจสอบชื่ออีกครั้งได้ไหม',
@@ -527,7 +530,7 @@ function finish() {
   travel = direct(canvas, k, index, current.scenes.length, false, true, reduced)
   $('header span').textContent = '00:00'
   soundtrack(k, true)
-  cue('year')
+  cue('year', k)
   view.innerHTML =
     '<section class="finale"><em>Happy New Year ' +
     year +
@@ -542,6 +545,7 @@ function finish() {
     button('close', 'ปิดจดหมาย') +
     '</nav></section>'
   const final = $('.finale')
+  if (!preview) responses(final, current.replyTicket)
   final.dataset.world = Math.floor(k / 3)
   $('#again').onclick = $('#close').onclick = reset
   if (!reduced) {
@@ -610,7 +614,7 @@ function finish() {
         1.8,
       )
       .from(
-        final.querySelectorAll('em,h2,p,nav'),
+        final.querySelectorAll('em,h2,p,nav,.responses'),
         {
           y: 32,
           clipPath: 'inset(0 0 100% 0)',

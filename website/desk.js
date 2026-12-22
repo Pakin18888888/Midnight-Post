@@ -1,3 +1,4 @@
+import { year } from "./config.js";
 import { attachHighlights } from "./highlight-editor.js";
 import { main, $, esc, api } from "./post.js";
 import { names } from "./sky.js";
@@ -309,6 +310,7 @@ async function route(i) {
         .join("") +
       "</div><h3>แก้ไขล่าสุด</h3>" +
       visible
+        .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))
         .slice(0, 5)
         .map(
           (r) =>
@@ -322,6 +324,33 @@ async function route(i) {
             "</section>",
         )
         .join("");
+  }
+  if (!i) {
+    const inbox = rows
+      .flatMap((r) =>
+        (r.messages || []).map((m) => ({ ...m, name: r.draft.displayName })),
+      )
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    panel.insertAdjacentHTML(
+      "afterbegin",
+      '<details class="inbox"><summary>ข้อความตอบกลับและหัวใจ · ' +
+        inbox.length +
+        "</summary>" +
+        (inbox
+          .map(
+            (m) =>
+              "<article><b>" +
+              esc(m.name) +
+              (m.heart ? " ♥" : "") +
+              "</b>　" +
+              date(m.at) +
+              "<p>" +
+              esc(m.text) +
+              "</p></article>",
+          )
+          .join("") || "ยังไม่มีคำตอบ") +
+        "</details>",
+    );
   }
   if ([1, 3, 6].includes(i)) list(i === 6);
   if (i === 2) edit();
@@ -355,6 +384,21 @@ async function route(i) {
   if (i === 7)
     panel.innerHTML =
       input("sender", "ชื่อผู้ส่งเริ่มต้น", settings.sender || "คิน") +
+      "<h3>คืนส่งดาว · เวลาเปิดเว็บไซต์</h3>" +
+      select(
+        "scheduled",
+        "การเปิดเว็บไซต์",
+        ["เปิดตลอดเวลา", "รอจนถึงเวลาที่ตั้งไว้"],
+        settings.scheduled ? "on" : "off",
+        ["off", "on"],
+      ) +
+      input(
+        "opensAt",
+        "เวลาเปิด (ประเทศไทย)",
+        localTime(settings.opensAt) || year + "-01-01T00:00",
+        "datetime-local",
+      ) +
+      "<p>ก่อนเวลาเปิด ผู้รับทุกลิงก์จะเห็นหน้านับถอยหลัง หลังจากนั้นอ่านย้อนหลังได้เสมอ ผู้ดูแลยังเข้าได้ตามปกติ</p>" +
       btn("settings", "บันทึก");
 }
 function sample(i) {
@@ -801,7 +845,24 @@ main.onclick = async (e) => {
   const id = e.target.closest("[data-id]")?.dataset.id,
     r = rows.find((x) => x.id === id);
   if (op === "settings") {
-    await call(op, { settings: { sender: $("[name=sender]").value } });
+    const scheduled = $("[name=scheduled]").value === "on",
+      value = $("[name=opensAt]").value;
+    if (scheduled && !value) return say("เลือกเวลาเปิดเว็บไซต์ก่อน");
+    const opensAt = value ? new Date(value + ":00+07:00").toISOString() : null;
+    if (
+      scheduled &&
+      Date.parse(opensAt) > Date.now() &&
+      !confirm("พักการเปิดจดหมายทุกลิงก์จนถึง " + date(opensAt) + " ใช่ไหม?")
+    )
+      return;
+    await call(op, {
+      settings: {
+        ...settings,
+        sender: $("[name=sender]").value,
+        scheduled,
+        opensAt,
+      },
+    });
     return say("บันทึกแล้ว");
   }
   if (op === "edit" || op === "copy") {

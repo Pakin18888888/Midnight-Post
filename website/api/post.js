@@ -1,3 +1,5 @@
+import { year } from "../config.js";
+import { gate } from "../server/season.js";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { seal, unseal } from "../server/office-box.js";
@@ -39,7 +41,13 @@ export default async function handler(req, res) {
         .eq("id", 1)
         .single();
       check(!error, 503);
-      return [unseal(data.box), data.revision];
+      const state = unseal(data.box);
+      state.settings = {
+        scheduled: true,
+        opensAt: new Date(year + "-01-01T00:00:00+07:00").toISOString(),
+        ...state.settings,
+      };
+      return [state, data.revision];
     };
     const write = async (s, v) => {
       const { data, error } = await table()
@@ -50,11 +58,12 @@ export default async function handler(req, res) {
       check(!error, 503);
       return !!data.length;
     };
+    if (op === "gate") return send(gate((await read())[0].settings));
     if (op === "config") {
       await read();
       return send({ proxy: true, local: false });
     }
-    const pub = ["open", "status", "recover", "login"].includes(op);
+    const pub = ["reply", "open", "status", "recover", "login"].includes(op);
     if (pub) {
       const ip =
         req.headers["x-vercel-forwarded-for"] ||
@@ -64,7 +73,10 @@ export default async function handler(req, res) {
         ipkey: hash(op + ":" + ip),
       });
       check(!error && data > 0, 503);
-      check(data <= { status: 90, open: 20, login: 10, recover: 4 }[op], 429);
+      check(
+        data <= { reply: 25, status: 90, open: 20, login: 10, recover: 4 }[op],
+        429,
+      );
     } else check(auth, 401);
     let [s, v] = await read();
     const owner = (u) =>
@@ -140,7 +152,7 @@ export default async function handler(req, res) {
           await db.storage.from("midnight-images").remove(remove);
         return send(result);
       }
-      check(op === "open", 412);
+      check(["open", "reply"].includes(op), 412);
       [s, v] = await read();
     }
     send({}, 503);

@@ -51,6 +51,9 @@ export async function local() {
         ])
     }
   }
+  await q(
+    'create table if not exists responses(owner uuid primary key references letters(id) on delete cascade, messages jsonb not null)',
+  )
   const file = dir + '/login.txt'
   if (!fs.existsSync(file))
     fs.writeFileSync(file, randomBytes(24).toString('hex'))

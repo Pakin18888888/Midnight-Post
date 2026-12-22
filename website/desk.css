@@ -290,3 +290,23 @@ body.desk {
     padding: 6px 9px;
   }
 }
+.inbox {
+  margin: 16px 0;
+  padding: 18px;
+  background: #241f43;
+  border-radius: 14px;
+}
+.inbox summary {
+  cursor: pointer;
+  color: #ffe1b5;
+}
+.inbox article {
+  color: inherit;
+  background: transparent;
+  border-top: 1px solid #ffffff30;
+  padding: 14px 0;
+}
+.inbox p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
