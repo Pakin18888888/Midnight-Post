@@ -77,5 +77,5 @@ await run({
     opensAt: new Date(0).toISOString(),
   },
 })
-assert.ok((await run({ op: 'open', name: 'Nut' })).letter)
+assert.ok(!(await run({ op: 'open', name: 'Nut' })).letter)
 console.log('Reply and opening time OK')

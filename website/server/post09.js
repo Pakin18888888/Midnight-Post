@@ -44,6 +44,17 @@ export function service(q, transaction, local) {
       ? out.toString()
       : Buffer.concat([iv, c.getAuthTag(), out]).toString('base64url')
   }
+  let adapter
+ async function connectOffice(){
+ const rows=await q(`select l.id,l.draft,l.active,l.updated,l.pin as "pinHash",r.relation,s.*,(select messages from responses where owner=l.id) as messages from letters l join recipients r on r.id=l.recipient left join share_links s on s.owner=l.id order by updated desc`)
+ for(const r of rows){
+ if(r.secret)r.token=seal(r.secret,true)
+ delete r.secret;delete r.digest;r.rev=1
+ }
+ const state={rows,assets:await q('select id,owner from media_assets'),settings:{scheduled:false,...(await q("select value from site_settings where id='site'"))[0]?.value}}
+ const {simulation}=await import('./simulation.mjs')
+ return simulation(rows,{state,db:globalThis.__midnightPG,key:key.toString('hex'),dir:local.dir})
+ }
   async function media(owner, id) {
     if (!id) return ''
     const [asset] = await q(
@@ -85,6 +96,11 @@ export function service(q, transaction, local) {
         auth = req.headers.authorization?.slice(7)
       const ip =
         req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress
+      if(local&&!['login','logout','config'].includes(op)){
+ if(!['gate','open','status','reply','finish'].includes(op))check(sessions.has(auth),401)
+ adapter??=connectOffice()
+ try{return send(await (await adapter).run(b))}catch(e){res.statusCode=e.statusCode||500;return send({})}
+ }
       if (['open', 'login', 'status', 'reply'].includes(op)) {
         const [limit] = await q(
           "insert into attempts values($1,1,now()+interval '1 minute') on conflict(id) do update set n=case when attempts.until_time<now() then 1 else attempts.n+1 end,until_time=case when attempts.until_time<now() then excluded.until_time else attempts.until_time end returning n",

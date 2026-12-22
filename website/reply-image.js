@@ -45,14 +45,14 @@ export async function drawReply(m) {
   let lines = wrap(c, text, 862)
   if (lines.length > 180) lines = wrap(c, text.replace(/\s*\n\s*/g, ' '), 862)
   const step = Math.round(size * 1.7)
-  const h = Math.max(1350, 920 + lines.length * step)
+  const h = Math.max(m.story ? 1920 : 1350, 920 + lines.length * step)
   if (h > 14500) throw Error('Image too tall')
   canvas.width = 1080
   canvas.height = h
   const grad = c.createLinearGradient(0, 0, 0, h)
-  ;['#0b0c29', '#272150', '#453577', '#c57da4', '#ffbd98'].forEach((v, i) =>
-    grad.addColorStop([0, 0.28, 0.65, 0.9, 1][i], v),
-  )
+  ;(
+    m.colors || ['#0b0c29', '#272150', '#453577', '#c57da4', '#ffbd98']
+  ).forEach((v, i) => grad.addColorStop([0, 0.28, 0.65, 0.9, 1][i], v))
   c.fillStyle = grad
   c.fillRect(0, 0, 1080, h)
   function light(x, y, r, color) {
@@ -88,13 +88,30 @@ export async function drawReply(m) {
   moon.addColorStop(0, '#fffbe0')
   moon.addColorStop(1, '#ff977f')
   c.fillStyle = moon
-  c.fill(new Path2D('M42 -94 A102 102 0 1 0 96 38 A97 97 0 0 1 42 -94'))
-  c.fillStyle = '#fff4d3'
-  c.fill(
-    new Path2D(
-      'M48 -65 Q50 -28 79 -25 Q50 -22 48 15 Q46 -22 17 -25 Q46 -28 48 -65',
-    ),
-  )
+  if (m.art === 2) {
+    c.beginPath()
+    c.arc(0, 0, 85, 0, Math.PI * 2)
+    c.fill()
+    for (let i = 0; i < 20; i++) {
+      c.rotate(Math.PI / 10)
+      c.fillRect(-2, 97, 4, i % 2 ? 16 : 28)
+    }
+  } else if (m.art === 1) {
+    for (let j = -1; j <= 1; j++)
+      c.fill(
+        new Path2D(
+          'M' + j * 85 + ' ' + (-120 + Math.abs(j) * 45) + 'l-62 171h124Z',
+        ),
+      )
+  } else {
+    c.fill(new Path2D('M42 -94 A102 102 0 1 0 96 38 A97 97 0 0 1 42 -94'))
+    c.fillStyle = '#fff4d3'
+    c.fill(
+      new Path2D(
+        'M48 -65 Q50 -28 79 -25 Q50 -22 48 15 Q46 -22 17 -25 Q46 -28 48 -65',
+      ),
+    )
+  }
   c.restore()
   for (const [fill, points] of [
     [
@@ -169,6 +186,17 @@ export async function drawReply(m) {
     540,
     by + 143,
   )
+  if (m.story && h > 1920) {
+    const tmp = document.createElement('canvas')
+    tmp.width = 1080
+    tmp.height = h
+    tmp.getContext('2d').drawImage(canvas, 0, 0)
+    canvas.height = 1920
+    c.fillStyle = m.colors?.[0] || '#0b0c29'
+    c.fillRect(0, 0, 1080, 1920)
+    const w = (1080 * 1920) / h
+    c.drawImage(tmp, (1080 - w) / 2, 0, w, 1920)
+  }
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(Error())), 'image/png'),
   )

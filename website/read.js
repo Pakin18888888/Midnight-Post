@@ -36,13 +36,37 @@ const canvas = $('canvas'),
 sky(canvas)
 
 const sound = $('#sound')
+let personal
+function playTrack() {
+  if (!current.music) return
+  personal = new Audio(current.music)
+  personal.loop = true
+  personal.volume = Math.min(1, Math.max(0, Number(current.volume ?? 0.6)))
+  personal.onloadedmetadata = () => {
+    if (personal && +current.offset < personal.duration)
+      personal.currentTime = +current.offset
+  }
+  personal.onerror = () => {
+    personal = null
+    musicContext(enabled ? ctx : null)
+  }
+  musicContext(null)
+  if (wanted) personal.play().catch(() => personal?.onerror?.())
+}
+document.addEventListener('visibilitychange', () => {
+  if (personal)
+    document.hidden || !wanted
+      ? personal.pause()
+      : personal.play().catch(() => {})
+})
 let wanted = true
 function syncSound() {
   const playing = wanted && ctx?.state === 'running'
   if (playing !== enabled) {
     enabled = playing
     connect(playing ? ctx : null)
-    musicContext(playing ? ctx : null)
+    musicContext(playing && !personal ? ctx : null)
+    if (personal) playing ? personal.play().catch(() => {}) : personal.pause()
   }
   sound.textContent = playing ? 'ปิดเสียง' : 'เปิดเสียง'
   sound.setAttribute('aria-pressed', String(playing))
@@ -158,7 +182,12 @@ async function home() {
     try {
       status = await api('status', { token })
     } catch {
-      status.closed = true
+      view.innerHTML =
+        '<section><p>ติดต่อระบบไม่ได้ ลองใหม่อีกครั้งนะ</p>' +
+        button('retry', 'ลองอีกครั้ง') +
+        '</section>'
+      $('#retry').onclick = () => location.reload()
+      return
     }
   if (status.waiting) return reset()
   if (status.closed || status.starts) {
@@ -191,6 +220,7 @@ async function home() {
     (['pin', 'both'].includes(status.access)
       ? '<input type="password" id="pin" inputmode="numeric" required placeholder="PIN">'
       : '') +
+    '<small style="display:block">เมื่อเปิดอ่าน ผู้ส่งจะเห็นยอดเปิดและรู้ว่าไปถึงหน้าสุดท้ายหรือยัง</small>' +
     button('find', 'ตามหาจดหมาย') +
     '<p role="alert"></p></form></section>'
   $('#begin').onclick = go
@@ -249,6 +279,7 @@ async function home() {
           duration: 1.2,
         })
       $('#open').onclick = () => {
+        playTrack()
         mode = current.storyMode
         show()
       }
@@ -523,6 +554,8 @@ function show() {
     timer = setTimeout(next, Math.max(2, s.duration || 6) * 1000)
 }
 function finish() {
+  if (!preview && current.replyTicket)
+    api('finish', { ticket: current.replyTicket }).catch(() => {})
   clearTimeout(timer)
   canvas.dataset.end = 1
   stopMotion()
@@ -545,7 +578,8 @@ function finish() {
     button('close', 'ปิดจดหมาย') +
     '</nav></section>'
   const final = $('.finale')
-  if (!preview) responses(final, current.replyTicket)
+  if (preview && current.sandbox) responses(final, 'sandbox')
+  else if (!preview) responses(final, current.replyTicket)
   final.dataset.world = Math.floor(k / 3)
   $('#again').onclick = $('#close').onclick = reset
   if (!reduced) {

@@ -1,3 +1,11 @@
+import { dashboard } from "./journal.js";
+let trash = [],
+  recovery = {},
+  stopDashboard = () => {},
+  dirty = false,
+  hold,
+  pending = Promise.resolve(),
+  generation = 0;
 import { year } from "./config.js";
 import { attachHighlights } from "./highlight-editor.js";
 import { main, $, esc, api } from "./post.js";
@@ -170,7 +178,7 @@ function login() {
     };
 }
 async function refresh() {
-  ({ rows, assets, settings } = await call("list"));
+  ({ rows, assets, settings, trash = [], recovery = {} } = await call("list"));
 }
 function list(links = false) {
   $("#panel").innerHTML =
@@ -265,7 +273,10 @@ function linkButtons(r) {
   );
 }
 async function route(i) {
-  if (saveTimer && $("#fields") && i !== 8) await save("draft");
+  if (dirty && !(await keep())) return;
+  stopDashboard();
+
+  if (saveTimer && $("#fields")) await save("draft");
   clearTimeout(saveTimer);
   saveTimer = null;
   await saving;
@@ -341,49 +352,7 @@ async function route(i) {
         )
         .join("");
   }
-  if (!i) {
-    const inbox = rows
-      .flatMap((r) =>
-        (r.messages || []).map((m) => ({ ...m, name: r.draft.displayName })),
-      )
-      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    panel.insertAdjacentHTML(
-      "afterbegin",
-      '<details class="inbox"><summary>ข้อความตอบกลับและหัวใจ · ' +
-        inbox.length +
-        "</summary>" +
-        (inbox
-          .map(
-            (m, j) =>
-              "<article><b>" +
-              esc(m.name) +
-              (m.heart ? ' <span class="love">♥</span>' : "") +
-              "</b><time>" +
-              date(m.at) +
-              "</time><p>" +
-              esc(m.text) +
-              '</p><button type="button" data-photo="' +
-              j +
-              '">↓　บันทึกเป็นรูป</button></article>',
-          )
-          .join("") || "ยังไม่มีคำตอบ") +
-        "</details>",
-    );
-    $(".inbox").onclick = async (e) => {
-      const button = e.target.closest("[data-photo]");
-      if (!button || button.disabled) return;
-      button.disabled = true;
-      try {
-        const { previewReply } = await import("./reply-image.js");
-        if (button.isConnected)
-          await previewReply(inbox[Number(button.dataset.photo)]);
-      } catch {
-        say("สร้างภาพไม่สำเร็จ ลองอีกครั้งนะ");
-      } finally {
-        button.disabled = false;
-      }
-    };
-  }
+  if (!i) stopDashboard = dashboard(panel, rows, call, say, date);
   if ([1, 3, 6].includes(i)) list(i === 6);
   if (i === 2) edit();
   if (i === 4) {
@@ -400,7 +369,7 @@ async function route(i) {
           '"></div></section>',
       )
       .join("");
-    for (const a of assets) {
+    for (const a of assets.filter((x) => !x.audio)) {
       const img = new Image();
       img.width = 110;
       $("#m" + a.owner)?.append(img);
@@ -431,7 +400,22 @@ async function route(i) {
         "datetime-local",
       ) +
       "<p>ก่อนเวลาเปิด ผู้รับทุกลิงก์จะเห็นหน้านับถอยหลัง หลังจากนั้นอ่านย้อนหลังได้เสมอ ผู้ดูแลยังเข้าได้ตามปกติ</p>" +
-      btn("settings", "บันทึก");
+      btn("settings", "บันทึก") +
+      btn("backup", "สำรองข้อมูล") +
+      "<h3>ถังขยะ</h3>" +
+      trash
+        .map(
+          (t) =>
+            '<p data-trash="' +
+            esc(t.id) +
+            '">' +
+            esc(t.name) +
+            " " +
+            date(t.at) +
+            btn("restore", "กู้คืนเป็นร่าง") +
+            "</p>",
+        )
+        .join("");
 }
 function sample(i) {
   return rows.find(
@@ -486,6 +470,7 @@ function demo(i) {
   );
 }
 async function edit(r, copy = false) {
+  stopDashboard();
   version++;
   selected = 0;
   uid = copy ? null : r?.id;
@@ -515,6 +500,7 @@ async function edit(r, copy = false) {
     draft.aliases = ["", "", ""];
     draft.status = "draft";
     delete draft.cover;
+    delete draft.track;
     draft.scenes.forEach((s) => delete s.asset);
   }
   $("#work h2").textContent = "เขียนจดหมาย";
@@ -559,7 +545,12 @@ function preview(i = selected, end = false, mode, live = false) {
 function fields() {
   const d = draft,
     r = rows.find((x) => x.id === uid),
-    pics = ["", ...Object.keys(urls)],
+    pics = [
+      "",
+      ...Object.keys(urls).filter(
+        (id) => !assets.find((a) => a.id === id)?.audio,
+      ),
+    ],
     picNames = pics.map((x, i) => (i ? "ภาพ " + i : "ไม่ใช้ภาพ"));
   $("#fields").innerHTML =
     '<div class="save">' +
@@ -568,6 +559,7 @@ function fields() {
     '<small id="saved">' +
     (d.status === "published" ? "เผยแพร่แล้ว" : "แบบร่าง") +
     "</small></div>" +
+    '<div id="extras"></div>' +
     input("title", "ชื่อจดหมาย", d.title) +
     input("displayName", "ชื่อบนซอง", d.displayName) +
     input("nickname", "ชื่อเล่น", d.nickname) +
@@ -590,6 +582,7 @@ function fields() {
     input("sender", "จาก", d.sender) +
     '<h3>รูปภาพ</h3><label id="drop">ลากภาพมาที่นี่ หรือเลือกรูป<input type="file" accept="image/jpeg,image/png,image/webp" multiple id="files"></label><progress hidden></progress>' +
     Object.entries(urls)
+      .filter(([id]) => pics.includes(id))
       .map(
         ([id, src], i) =>
           '<div data-asset="' +
@@ -738,6 +731,7 @@ function fields() {
       if (from != null) move(from, +el.dataset.index);
     };
   });
+  extras(r);
 }
 function move(i, j) {
   if (j < 0 || j >= draft.scenes.length) return;
@@ -747,6 +741,12 @@ function move(i, j) {
   changed();
 }
 function changed(live = false, end = false) {
+  generation++;
+  if (uid && draft.status === "published") {
+    dirty = true;
+    clearTimeout(hold);
+    hold = setTimeout(keep, 1300);
+  }
   preview(selected, end, undefined, live);
   clearTimeout(saveTimer);
   if (
@@ -754,7 +754,13 @@ function changed(live = false, end = false) {
     draft.displayName &&
     draft.aliases.some(Boolean)
   )
-    saveTimer = setTimeout(() => save("draft"), 1300);
+    saveTimer = setTimeout(async () => {
+      try {
+        await save("draft");
+      } catch (err) {
+        say(err.message);
+      }
+    }, 1300);
   else $("#saved").textContent = "มีการแก้ไข";
 }
 main.oninput = (e) => {
@@ -771,6 +777,7 @@ main.oninput = (e) => {
     if (k === "preset" && !v) delete draft.scenes[selected].preset;
   } else if (k.startsWith("alias")) draft.aliases[+k.slice(-1)] = v;
   else if (k !== "pin") draft[k] = v;
+  if (["track", "volume", "offset"].includes(k)) listen();
   if (!section && ["theme", "relation", "storyMode"].includes(k)) {
     if (k === "relation") draft.theme = themes[relations.indexOf(v)];
     if (k !== "storyMode") draft.preset = themes.indexOf(draft.theme) * 3;
@@ -779,6 +786,8 @@ main.oninput = (e) => {
   changed(k === "text" || k === "endingMessage", k === "endingMessage");
 };
 function save(status) {
+  clearTimeout(hold);
+  const g = generation;
   clearTimeout(saveTimer);
   saveTimer = null;
   const rev = version,
@@ -799,6 +808,7 @@ function save(status) {
   $("#saved").textContent = "กำลังบันทึก…";
   const task = saving.then(async () => {
     if (rev !== version) return;
+    await pending;
     const fresh = !uid,
       created = draft.status !== status;
     uid = (
@@ -809,6 +819,7 @@ function save(status) {
         rev: rows.find((r) => r.id === uid)?.rev,
       })
     ).id;
+    if (g === generation) dirty = false;
     draft.status = status;
     await refresh();
     if (
@@ -818,6 +829,7 @@ function save(status) {
     )
       fields();
     else if (fresh && $("#fields")) {
+      extras(rows.find((x) => x.id === uid));
       const row = rows.find((r) => r.id === uid);
       if (row)
         $("#fields").insertAdjacentHTML(
@@ -876,6 +888,21 @@ main.onclick = async (e) => {
   if (op.startsWith("demo")) return demo(+op.slice(4));
   const id = e.target.closest("[data-id]")?.dataset.id,
     r = rows.find((x) => x.id === id);
+  if (op === "backup") {
+    await call("backup");
+    say("สำรองข้อมูลและตรวจสำเนาแล้ว");
+    return;
+  }
+  if (op === "restore") {
+    if (confirm("คืนจดหมายเป็นแบบร่าง?")) {
+      await call("restoreDeleted", {
+        id: e.target.closest("[data-trash]").dataset.trash,
+      });
+      await refresh();
+      await route(7);
+    }
+    return;
+  }
   if (op === "settings") {
     const scheduled = $("[name=scheduled]").value === "on",
       value = $("[name=opensAt]").value;
@@ -1010,3 +1037,188 @@ if (token)
     login,
   );
 else login();
+async function keep() {
+  clearTimeout(hold);
+  if (!dirty) return true;
+  const g = generation,
+    id = uid,
+    data = structuredClone(draft);
+  pending = pending
+    .then(() => call("recovery", { id, draft: data }))
+    .then(() => {
+      if (g === generation) {
+        dirty = false;
+        recovery[id] = { draft: data, at: new Date().toISOString() };
+        if ($("#saved"))
+          $("#saved").textContent = "เก็บร่างแล้ว · เว็บจริงยังไม่เปลี่ยน";
+      }
+      return true;
+    })
+    .catch(() => {
+      say("เก็บร่างไม่ได้ กรุณาบันทึกใหม่");
+      return false;
+    });
+  return pending;
+}
+window.addEventListener("beforeunload", (e) => {
+  if (dirty || saveTimer) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+window.addEventListener("expired", () => {
+  delete sessionStorage.postAdmin;
+  if (!$("#work") || $("#reauth")) return;
+  const d = document.createElement("dialog");
+  d.id = "reauth";
+  d.className = "rehearse";
+  d.innerHTML =
+    "<form><h3>เข้าสู่ระบบอีกครั้ง</h3><p>หน้านี้จะเก็บงานที่ยังไม่ได้บันทึกไว้ให้</p>" +
+    input("email", "อีเมล", "", "email") +
+    input("password", "รหัสผ่าน", "", "password") +
+    "<button>ยืนยัน</button> <small></small></form>";
+  d.firstChild.onsubmit = async (e) => {
+    e.preventDefault();
+    const values = Object.fromEntries(new FormData(e.target));
+    try {
+      token = sessionStorage.postAdmin = (await api("login", values)).token;
+      d.close();
+      if (dirty) await keep();
+      say("เข้าสู่ระบบแล้ว ลองทำรายการอีกครั้ง");
+    } catch {
+      d.querySelector("small").textContent = "กรุณาตรวจอีเมลและรหัสผ่าน";
+    }
+  };
+  d.onclose = () => d.remove();
+  document.body.append(d);
+  d.showModal();
+});
+function listen() {
+  const a = $("#listen");
+  if (!a) return;
+  const src = urls[draft.track];
+  a.hidden = !src;
+  if (!src) {
+    a.pause();
+    return;
+  }
+  if (a.src !== src) a.src = src;
+  a.volume = Math.min(1, Math.max(0, Number(draft.volume ?? 0.6)));
+  const jump = () =>
+    (a.currentTime = Math.min(
+      a.duration || 0,
+      Math.max(0, +draft.offset || 0),
+    ));
+  if (a.readyState) jump();
+  else a.onloadedmetadata = jump;
+}
+function extras(row) {
+  const box = $("#extras");
+  if (!box || !row) return;
+  const tracks = assets.filter((x) => x.owner === uid && x.audio);
+  const versions = [recovery[uid], ...(row.history || [])].filter(Boolean);
+  box.innerHTML =
+    "<details><summary>เพลงและประวัติ · " +
+    versions.length +
+    " ฉบับ</summary>" +
+    select(
+      "track",
+      "เพลง",
+      ["เพลงตามธีม", ...tracks.map((_, i) => "เพลง " + (i + 1))],
+      draft.track || "",
+      ["", ...tracks.map((x) => x.id)],
+    ) +
+    '<label>เพิ่ม MP3 ไม่เกิน 3 MB<input type="file" id="mp3" accept="audio/mpeg"></label><label>ระดับเสียง<input name="volume" type="range" step=".05" min="0" max="1" value="' +
+    esc(draft.volume ?? 0.6) +
+    '"></label>' +
+    input("offset", "เริ่มที่วินาที", draft.offset || 0, "number") +
+    '<audio controls id="listen"></audio><hr><button type="button" id="snapshots">ค้นฉบับสำรอง</button><div id="past"></div></details>';
+  listen();
+  $("#mp3").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 3000000) return say("ไฟล์เกิน 3 MB");
+    const id = uid;
+    try {
+      const reader = new FileReader();
+      const bytes = await new Promise((ok, no) => {
+        reader.onload = () => ok(reader.result.split(",")[1]);
+        reader.onerror = no;
+        reader.readAsDataURL(file);
+      });
+      const { asset } = await call("music", { id, bytes });
+      await refresh();
+      const { url } = await call("media", { id, asset });
+      if (uid !== id || !box.isConnected) return;
+      urls[asset] = url;
+      draft.track = asset;
+      extras(row);
+      changed();
+    } catch {
+      say("อัปโหลดไม่ได้ ตรวจสอบว่าเป็น MP3 และลองใหม่");
+    }
+  };
+  $("#snapshots").onclick = async () => {
+    try {
+      const { files } = await call("snapshots");
+      if (!files.length) return say("ยังไม่มีสำเนา สร้างได้ที่ตั้งค่า");
+      const picker = document.createElement("select");
+      files.forEach((f) => picker.add(new Option(date(+f.split(".")[0]), f)));
+      const open = document.createElement("button");
+      open.type = "button";
+      open.textContent = "ดูฉบับสำรอง";
+      open.onclick = async () => {
+        try {
+          const { draft: old } = await call("snapshotDraft", {
+            file: picker.value,
+            id: row.id,
+          });
+          if (!box.isConnected) return;
+          versions.unshift({
+            at: new Date(+picker.value.split(".")[0]).toISOString(),
+            draft: old,
+          });
+          historyPanel();
+        } catch {
+          say("ไม่พบจดหมายในสำเนานี้");
+        }
+      };
+      $("#snapshots").replaceWith(picker, open);
+    } catch {
+      say("เรียกสำเนาไม่ได้");
+    }
+  };
+  historyPanel();
+  function historyPanel() {
+    if (!versions.length) return;
+    $("#past").innerHTML =
+      '<select aria-label="ฉบับเก่า">' +
+      versions
+        .map(
+          (v, i) =>
+            '<option value="' +
+            i +
+            '">' +
+            (v === recovery[uid] ? "ร่างล่าสุด " : "ฉบับเก่า ") +
+            date(v.at) +
+            "</option>",
+        )
+        .join("") +
+      '</select><pre></pre><button type="button">นำกลับมาแก้ไข</button>';
+    const v = () => versions[$("#past select").selectedIndex].draft;
+    const words = (d) =>
+      [d.title, ...d.scenes.map((s) => s.text), d.endingMessage].join("\n");
+    $("#past select").onchange = () =>
+      ($("#past pre").textContent =
+        "ปัจจุบัน\n" + words(draft) + "\n\nฉบับที่เลือก\n" + words(v()));
+    $("#past select").onchange();
+    $("#past button").onclick = () => {
+      if (confirm("นำฉบับนี้กลับมาในตัวแก้ไข?")) {
+        draft = structuredClone({ ...v(), status: draft.status });
+        selected = 0;
+        fields();
+        changed();
+      }
+    };
+  }
+}

@@ -141,6 +141,52 @@ try {
   )
   console.log(sizes)
   assert(sizes[2][1] > 1350)
+  await a.click('.tools button[value=favorite]')
+  await a.waitForSelector('button[value=favorite][aria-pressed=true]')
+  await a.selectOption('.tools select[aria-label="ขนาด"]', { index: 1 })
+  for (const mode of ['zip', 'grid']) {
+    const [file] = await Promise.all([
+      a.waitForEvent('download'),
+      a.click('button[value=' + mode + ']'),
+    ])
+    assert(!(await file.failure()))
+  }
+  await a.click('button[value=test]')
+  await a.fill('.rehearse input', 'Nut')
+  await a.click('.rehearse form button')
+  await a.frameLocator('.rehearse iframe').locator('.story').waitFor()
+  await a.click('.rehearse>button')
+  await a.click('button[value=clock]')
+  await a.waitForSelector('.newDawn strong', { timeout: 18000 })
+  await a.click('.newDawn button')
+  console.log('Flags, ZIP, gallery, rehearsal and midnight OK')
+  await a.click('#deskMenu')
+  await a.click('[data-do=nav0]')
+  const first = a.locator('#panel [data-do=edit]').first()
+  await first.click()
+  const title = a.locator('#fields input[name=title]').first()
+  const original = await title.inputValue()
+  await title.fill('Recovery test')
+  await a.waitForFunction(() =>
+    document.querySelector('#saved')?.textContent.includes('เก็บร่าง'),
+  )
+  await a.click('#deskMenu')
+  await a.click('[data-do=nav0]')
+  await first.click()
+  assert.equal(await title.inputValue(), original)
+  await a.click('#extras summary')
+  await a.click('#past button')
+  assert.equal(await title.inputValue(), 'Recovery test')
+  console.log('Published version retained, unsent draft restored')
+  await a.evaluate(() => window.dispatchEvent(new Event('expired')))
+  await a.fill('#reauth [name=email]', 'admin@localhost.test')
+  await a.fill(
+    '#reauth [name=password]',
+    fs.readFileSync('../.midnight-local/test-only/login.txt', 'utf8'),
+  )
+  await a.click('#reauth button')
+  await a.waitForSelector('#reauth', { state: 'detached' })
+  assert.equal(await title.inputValue(), 'Recovery test')
   await a.click('#deskMenu')
   await a.click('[data-do=nav8]')
   await a.waitForSelector('.login')

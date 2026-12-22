@@ -5,9 +5,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
-import { normalize, present, indexOfLetters } from "./lookup.js";
-import demo from "./demo.js";
-const examples = indexOfLetters(demo);
+import { normalize } from "./lookup.js";
 const random = () => randomBytes(32).toString("base64url");
 export function check(ok, status = 400) {
   if (!ok) throw Object.assign(Error(), { statusCode: status });
@@ -27,9 +25,23 @@ function link(r, b) {
 export async function office(state, b, db) {
   const { rows, assets } = state,
     { id, op } = b;
-  if (["open", "status", "reply"].includes(op) && gate(state.settings).opensAt)
+  if (
+    ["open", "status", "reply", "finish"].includes(op) &&
+    gate(state.settings).opensAt
+  )
     return [{ waiting: true }];
-  if (op === "reply") {
+  if (op === "tryName") {
+    return [
+      {
+        found: rows
+          .filter((r) =>
+            r.draft.aliases.map(normalize).includes(normalize(b.name)),
+          )
+          .map((r) => r.id),
+      },
+    ];
+  }
+  if (op === "reply" || op === "finish") {
     const r = rows.find((x) => x.id === String(b.ticket).split(".")[0]);
     check(
       r?.active &&
@@ -38,13 +50,17 @@ export async function office(state, b, db) {
       403,
     );
     const messages = feedback(
-      b,
+      op === "finish" ? { ticket: b.ticket, heart: true } : b,
       r.id,
-      r.rev,
+      r.accessRev ?? r.rev,
       r.draft.access === "public" ? "" : r.token,
       r.messages,
     );
     check(messages, 403);
+    if (op === "finish") {
+      r.finished = true;
+      return [{ ok: true }, true];
+    }
     r.messages = messages;
     return [{ ok: true }, true];
   }
@@ -52,7 +68,10 @@ export async function office(state, b, db) {
   async function media(owner, asset) {
     if (!asset || !assets.some((a) => a.id === asset && a.owner === owner))
       return "";
-    const { data } = await bucket.createSignedUrl(asset + ".webp", 1800);
+    const { data } = await bucket.createSignedUrl(
+      asset + (assets.find((a) => a.id === asset)?.audio ? ".mp3" : ".webp"),
+      1800,
+    );
     return data?.signedUrl || "";
   }
   if (op === "open" || op === "status") {
@@ -67,15 +86,7 @@ export async function office(state, b, db) {
     const r = token
       ? rows.find((r) => r.token === token && r.enabled)
       : rows.find((r) => r.draft.access === "public" && matches(r.draft));
-    if (!token && !r) {
-      const d = present(examples.get(key));
-      if (d)
-        d.scenes = d.scenes.map((s, i) => ({
-          ...s,
-          text: s.text ?? d.letter[s.index ?? i],
-        }));
-      return [{ letter: d }];
-    }
+    if (!token && !r) return [{}];
     if (
       !r?.active ||
       Date.parse(r.expires) <= Date.now() ||
@@ -96,7 +107,7 @@ export async function office(state, b, db) {
       )
         return [{}];
     }
-    if (token) {
+    {
       r.reads = Number(r.reads || 0) + 1;
       r.last_read = new Date().toISOString();
       r.first_read ||= r.last_read;
@@ -121,7 +132,12 @@ export async function office(state, b, db) {
     return [
       {
         letter: {
-          replyTicket: ticket(r.id, r.rev, d.access === "public" ? "" : token),
+          replyTicket: ticket(
+            r.id,
+            r.accessRev ?? r.rev,
+            d.access === "public" ? "" : token,
+            b.requestId,
+          ),
           displayName,
           theme,
           storyMode,
@@ -132,9 +148,12 @@ export async function office(state, b, db) {
           sender,
           scenes,
           cover: await media(r.id, d.cover),
+          music: await media(r.id, d.track),
+          volume: d.volume,
+          offset: d.offset,
         },
       },
-      !!token,
+      true,
     ];
   }
   if (op === "list")
@@ -177,15 +196,44 @@ export async function office(state, b, db) {
     }
     if (b.rev != null) check(r.rev === b.rev, 412);
     check(!d.cap || (Number.isInteger(+d.cap) && +d.cap > 0));
-    for (const a of [d.cover, ...d.scenes.map((s) => s.asset)].filter(Boolean))
+    for (const a of [d.track, d.cover, ...d.scenes.map((s) => s.asset)].filter(
+      Boolean,
+    ))
       check(assets.some((x) => x.owner === r.id && x.id === a));
     if (b.pin) {
       check(/^\d{4,12}$/.test(b.pin));
       const salt = random();
       r.pinHash = salt + "." + scryptSync(b.pin, salt, 32).toString("hex");
     }
+    if (d.track)
+      check(
+        Number.isFinite(+(d.volume ?? 0.6)) &&
+          +(d.volume ?? 0.6) >= 0 &&
+          +(d.volume ?? 0.6) <= 1 &&
+          Number.isFinite(+(d.offset ?? 0)) &&
+          +(d.offset ?? 0) >= 0 &&
+          assets.some((a) => a.audio && a.id === d.track && a.owner === r.id),
+      );
     const active = d.status === "published";
     check(!active || !["pin", "both"].includes(d.access) || r.pinHash);
+    r.accessRev ??= r.rev ?? 0;
+    if (r.draft) {
+      const old = r.draft;
+      if (
+        r.active !== active ||
+        old.access !== d.access ||
+        b.pin ||
+        old.starts !== d.starts ||
+        old.expires !== d.expires ||
+        JSON.stringify(old.aliases) !== JSON.stringify(d.aliases)
+      )
+        r.accessRev++;
+      if (JSON.stringify(old) !== JSON.stringify(d))
+        r.history = [
+          { at: r.updated || new Date().toISOString(), draft: old },
+          ...(r.history || []),
+        ];
+    }
     Object.assign(r, {
       draft: d,
       relation: d.relation,
@@ -198,7 +246,30 @@ export async function office(state, b, db) {
     if (active && d.access !== "public" && !r.token) link(r, d);
     return [{ id: r.id }, true];
   }
+  if (op === "restoreDeleted") {
+    const idx = state.trash?.findIndex((x) => x.row.id === id);
+    check(idx >= 0 && !r);
+    const item = state.trash.splice(idx, 1)[0];
+    check(
+      !rows.some((other) =>
+        other.draft.aliases
+          .map(normalize)
+          .filter(Boolean)
+          .some((a) => item.row.draft.aliases.map(normalize).includes(a)),
+      ),
+      409,
+    );
+    item.row.draft.status = "draft";
+    item.row.active = false;
+    item.row.enabled = false;
+    item.row.accessRev = (item.row.accessRev ?? item.row.rev ?? 0) + 1;
+    rows.unshift(item.row);
+    assets.push(...item.assets);
+    return [{}, true];
+  }
   check(r);
+  if (["createLink", "toggle", "removeLink"].includes(op))
+    r.accessRev = (r.accessRev ?? r.rev ?? 0) + 1;
   if (op === "createLink") {
     link(r, b);
     return [{ token: r.token }, true];
@@ -208,15 +279,38 @@ export async function office(state, b, db) {
     r.token = null;
     r.enabled = false;
   } else if (op === "delete") {
+    state.trash ??= [];
+    state.trash.push({
+      row: r,
+      assets: assets.filter((a) => a.owner === id),
+      at: new Date().toISOString(),
+    });
     rows.splice(rows.indexOf(r), 1);
     state.assets = assets.filter((a) => a.owner !== id);
-    return [
-      {},
-      true,
-      assets.filter((a) => a.owner === id).map((a) => a.id + ".webp"),
-    ];
+    return [{}, true, []];
   } else if (op === "media") return [{ url: await media(id, b.asset) }];
-  else if (op === "upload") {
+  else if (op === "music") {
+    const input = Buffer.from(b.bytes, "base64");
+    check(input.length <= 3000000 && input.length > 100);
+    const { parseBuffer } = await import("music-metadata");
+    const meta = await parseBuffer(
+      input,
+      { mimeType: "audio/mpeg" },
+      { skipCovers: true, duration: true },
+    ).catch(() => null);
+    check(meta?.format.codec?.includes("Layer 3") && meta.format.duration > 0);
+    const asset = randomUUID();
+    await ensureBucket(db);
+    check(
+      !(
+        await bucket.upload(asset + ".mp3", input, {
+          contentType: "audio/mpeg",
+        })
+      ).error,
+    );
+    assets.push({ id: asset, owner: id, audio: true });
+    return [{ asset }, true];
+  } else if (op === "upload") {
     const input = Buffer.from(b.bytes, "base64");
     check(input.length <= 3000000);
     const image = (await import("sharp")).default(input, {
@@ -229,17 +323,7 @@ export async function office(state, b, db) {
       .webp()
       .toBuffer();
     const asset = randomUUID();
-    const info = await db.storage.getBucket("midnight-images");
-    if (!info.data)
-      check(
-        !(
-          await db.storage.createBucket("midnight-images", {
-            public: false,
-            allowedMimeTypes: ["image/webp"],
-          })
-        ).error,
-      );
-    else check(!info.data.public);
+    await ensureBucket(db);
     check(
       !(
         await bucket.upload(asset + ".webp", bytes, {
@@ -252,8 +336,39 @@ export async function office(state, b, db) {
   } else if (op === "removeMedia") {
     const i = assets.findIndex((a) => a.owner === id && a.id === b.asset);
     check(i >= 0);
-    assets.splice(i, 1);
-    return [{}, true, [b.asset + ".webp"]];
+    check(!JSON.stringify(r.draft).includes(b.asset), 409);
+    assets[i].hidden = true;
+    return [{}, true];
   } else check(false);
   return [{}, true];
+}
+
+async function ensureBucket(db) {
+  const n = "midnight-images";
+  const { data } = await db.storage.getBucket(n);
+  if (!data)
+    check(
+      !(
+        await db.storage.createBucket(n, {
+          public: false,
+          allowedMimeTypes: ["image/webp", "audio/mpeg"],
+        })
+      ).error,
+    );
+  else {
+    check(!data.public);
+    if (
+      data.allowed_mime_types &&
+      !data.allowed_mime_types.includes("audio/mpeg")
+    )
+      check(
+        !(
+          await db.storage.updateBucket(n, {
+            public: false,
+            allowedMimeTypes: [...data.allowed_mime_types, "audio/mpeg"],
+            fileSizeLimit: data.file_size_limit || undefined,
+          })
+        ).error,
+      );
+  }
 }

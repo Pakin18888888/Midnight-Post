@@ -1,3 +1,4 @@
+import { countdown, celebrate } from './midnight.js'
 import { waitingMusic } from './animations/waiting.js'
 import { api, main } from './post.js'
 import { cue } from './animations/score.js'
@@ -20,6 +21,7 @@ export async function start() {
         clearInterval(clock)
         document.removeEventListener('visibilitychange', visible)
         stopMusic?.()
+        if (g.celebrate) await celebrate(main, !waiting)
         main.replaceChildren()
         return import('./read.js')
       }
@@ -43,6 +45,7 @@ export async function start() {
           0,
           Math.ceil((g.opensAt - offset - performance.now()) / 1000),
         )
+        countdown(main.querySelector('.solstice'), t)
         main.querySelectorAll('.digits b').forEach((node, i) => {
           const n = String(
             [
@@ -69,7 +72,10 @@ export async function start() {
       clock = setInterval(tick, 500)
       timer = setTimeout(
         sync,
-        Math.min(30000, Math.max(500, g.opensAt - g.now + 100)),
+        Math.min(
+          60000 + Math.random() * 5000,
+          Math.max(500, g.opensAt - g.now + 100),
+        ),
       )
     } catch {
       if (id !== serial) return
@@ -79,13 +85,15 @@ export async function start() {
     }
   }
   function visible() {
-    if (!document.hidden && waiting) sync()
+    if (document.hidden) clearTimeout(timer)
+    else if (waiting) sync()
   }
   document.addEventListener('visibilitychange', visible)
   await sync()
 }
 export function responses(final, ticket) {
   if (!ticket) return
+  document.querySelectorAll('.replyBox').forEach((el) => el.remove())
   const bar = document.createElement('div')
   bar.className = 'responses'
   bar.innerHTML =
@@ -110,7 +118,11 @@ export function responses(final, ticket) {
     button.disabled = true
     out.textContent = 'กำลังส่ง…'
     try {
-      await api('reply', { ticket, message, heart: isHeart })
+      if (
+        ticket !== 'sandbox' &&
+        !(await api('reply', { ticket, message, heart: isHeart })).ok
+      )
+        throw Error()
       if (isHeart) {
         heart.textContent = '♥ ส่งแล้ว'
         heart.setAttribute('aria-pressed', 'true')

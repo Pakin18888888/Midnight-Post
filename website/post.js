@@ -7,15 +7,45 @@ export const $ = (s) => document.querySelector(s),
       .replaceAll('<', '&lt;')
       .replaceAll('"', '&quot;')
 export async function api(op, data = {}, token = '') {
-  const r = await fetch('/api/post', {
-    method: 'POST',
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + token,
-    },
-    body: JSON.stringify({ ...data, op }),
-  })
+  if (op === 'open')
+    data = {
+      ...data,
+      requestId: Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+        n.toString(16).padStart(2, '0'),
+      ).join(''),
+    }
+  let r
+  for (let i = 0; i < 2; i++) {
+    const ctrl = new AbortController(),
+      timeout = setTimeout(() => ctrl.abort(), 25000)
+    try {
+      r = await fetch('/api/post', {
+        signal: ctrl.signal,
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+        },
+        body: JSON.stringify({ ...data, op }),
+      })
+      if (r.status < 500) break
+    } catch {
+      r = null
+    } finally {
+      clearTimeout(timeout)
+    }
+    if (
+      i ||
+      !['gate', 'status', 'open', 'list', 'reply', 'finish', 'config'].includes(
+        op,
+      )
+    )
+      break
+    await new Promise((done) => setTimeout(done, 350 + Math.random() * 500))
+  }
+  if (!r || r.status >= 500) throw Error('ติดต่อระบบไม่ได้ ลองอีกครั้งนะ')
+  if (token && r.status === 401) window.dispatchEvent(new Event('expired'))
   if (!r.ok)
     throw Error(
       {

@@ -4,6 +4,9 @@ export function gate(settings, now = Date.now()) {
   const start = Date.parse(settings?.opensAt)
   return {
     now,
+    ...(settings?.scheduled && start <= now && now - start < 86400000
+      ? { celebrate: true }
+      : {}),
     opensAt: settings?.scheduled === true && start > now ? start : null,
   }
 }
@@ -18,11 +21,13 @@ function sign(data) {
     .update('response/v1/' + data)
     .digest('base64url')
 }
-export function ticket(id, version, token) {
+export function ticket(id, version, token, requestId) {
   const data = [
     id,
     Date.now() + 7200000,
-    randomBytes(12).toString('hex'),
+    /^[a-f0-9]{32}$/.test(requestId)
+      ? sign(id + '|' + version + '|' + token + '|' + requestId).slice(0, 24)
+      : randomBytes(12).toString('hex'),
     sign(version + '|' + token),
   ].join('.')
   return data + '.' + sign(data)
