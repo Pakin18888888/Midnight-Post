@@ -1,9 +1,11 @@
+import { waitingMusic } from './animations/waiting.js'
 import { api, main } from './post.js'
 import { cue } from './animations/score.js'
 export async function start() {
   if (parent !== window && location.search === '?preview')
     return import('./read.js')
-  let timer,
+  let stopMusic,
+    timer,
     clock,
     offset,
     waiting = false,
@@ -17,31 +19,24 @@ export async function start() {
       if (!g.opensAt) {
         clearInterval(clock)
         document.removeEventListener('visibilitychange', visible)
+        stopMusic?.()
         main.replaceChildren()
         return import('./read.js')
       }
       offset = g.now - performance.now()
       if (!waiting) {
         waiting = true
+        stopMusic = waitingMusic()
         main.innerHTML = `<div class="solstice"><div class="mapSky" aria-hidden="true"><i></i><i></i><i></i></div>
  <div class="waitBody"><small>คืนส่งดาว　 /　 MIDNIGHT POST</small>
  <svg viewBox="0 0 320 145" aria-hidden="true"><defs><linearGradient id="moon" x2="0" y2="1"><stop stop-color="#fff9dc"/><stop offset="1" stop-color="#ff927e"/></linearGradient></defs>
  <path fill="url(#moon)" d="M186 16a60 60 0 1 0 30 78A56 56 0 0 1 186 16"/>
  <g fill="none" stroke="#ffe3c5" opacity=".7" transform="rotate(-15 160 80)"><ellipse cx="160" cy="80" rx="139" ry="24"/><path stroke-dasharray="2 6" d="M10 80Q160 6 310 80"/></g>
  <path fill="#fffbe6" d="M180 39q1 20 16 21-15 1-16 21-1-20-16-21 15-1 16-21"/></svg>
- <h1>อีกนิดเดียวก็ถึงปีใหม่</h1><p>จดหมายของคุณกำลังเดินทางผ่านดวงดาว</p>
+ <h1>คินมีจดหมายมาส่ง</h1><p>อีกนิดเดียวก็ปีใหม่ เปิดอ่านด้วยกันนะ</p>
  <div class="digits" role="timer">${['วัน', 'ชั่วโมง', 'นาที', 'วินาที'].map((t) => '<div><b>00</b>' + t + '</div>').join('')}</div>
- <footer></footer></div></div>`
+ </div></div>`
       }
-      const footer = main.querySelector('footer')
-      footer.textContent =
-        'เปิดพร้อมกัน ' +
-        new Date(g.opensAt).toLocaleString('th-TH-u-ca-gregory', {
-          dateStyle: 'long',
-          timeStyle: 'short',
-          timeZone: 'Asia/Bangkok',
-        }) +
-        ' น. เวลาไทย'
       clearInterval(clock)
       function tick() {
         const t = Math.max(
@@ -69,7 +64,6 @@ export async function start() {
               )
           }
         })
-        if (!t) footer.textContent = 'กำลังตรวจเวลาเปิดจดหมาย…'
       }
       tick()
       clock = setInterval(tick, 500)

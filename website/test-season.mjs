@@ -35,7 +35,25 @@ try {
   await a.waitForSelector('output:not(:empty)')
   await p.goto(url + 'l/test')
   await p.waitForSelector('.digits')
-  await p.screenshot({ path: 'shots/season/wait.png' })
+  for (const [width, height] of [
+    [360, 740],
+    [1280, 800],
+    [390, 700],
+  ]) {
+    await p.setViewportSize({ width, height })
+    const metrics = await p.locator('.waitBody').evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return [
+        Math.abs(rect.top + rect.height / 2 - innerHeight / 2),
+        el.scrollWidth - el.clientWidth,
+        el.textContent.includes('คินมีจดหมายมาส่ง'),
+        !!el.querySelector('footer'),
+      ]
+    })
+    console.log(width, metrics)
+    assert.ok(metrics[0] < 2 && metrics[1] <= 1 && metrics[2] && !metrics[3])
+    await p.screenshot({ path: 'shots/season/kin-' + width + '.png' })
+  }
   const post = async (data) =>
     (await p.request.post(url + 'api/post', { data })).json()
   assert.equal((await post({ op: 'open', name: 'Nut' })).waiting, true)
