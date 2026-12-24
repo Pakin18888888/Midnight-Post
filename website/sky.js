@@ -220,7 +220,7 @@ export function sky(canvas) {
       }
       c.restore()
     }
-    if (!A && k !== 6 && k !== 8)
+    if (!A && k !== 6 && k !== 8 && !['palms','visor'].includes(canvas.dataset.motif))
       planet(
         X + shift * 13,
         Y + sin(t * 0.4) * 5 + scroll * h * 0.06,

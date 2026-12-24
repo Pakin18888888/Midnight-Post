@@ -1,3 +1,4 @@
+import { controls } from './campus-controls.js'
 import { responses } from './season.js'
 import { emphasis } from './highlights.js'
 import { musicContext, soundtrack } from './animations/music.js'
@@ -524,6 +525,7 @@ function show() {
     target.append(colors,caption)
     select(+canvas.dataset.paint||0)
   }
+  if (!long) controls({canvas,scene,target,s,last:index===d.scenes.length-1,next,reduced})
   if ($('#next')) $('#next').onclick = next
   if ($('#back'))
     $('#back').onclick = () => {
@@ -585,6 +587,7 @@ function finish() {
     api('finish', { ticket: current.replyTicket }).catch(() => {})
   clearTimeout(timer)
   canvas.dataset.end = 1
+  canvas.action={still:reduced}
   stopMotion()
   const k = +canvas.dataset.kind
   travel = direct(canvas, k, index, current.scenes.length, false, true, reduced)
@@ -615,10 +618,13 @@ function finish() {
     const choices=document.createElement('nav')
     const result=document.createElement('p')
     result.setAttribute('role','status')
+    result.style.whiteSpace='pre-line'
+    if(canvas.dataset.motif==='pickup')result.className='receipt'
     endingChoices.forEach((text,i)=>{
       const option=document.createElement('button')
       option.textContent=text
       option.onclick=()=>{
+        if(canvas.dataset.motif==='evolution')canvas.action.at=performance.now()
         if(canvas.dataset.motif==="globe") canvas.dataset.spin=performance.now()
         result.textContent=current.scenes[0].choiceResponses?.[i] ?? (i?'บิดอีกแล้ววว 555 ไว้ตาหน้าก็ได้':'เข้าทีมแล้ว! คืนนี้เจอกันในเกมนะ')
         if(!reduced) result.animate(i?[{transform:'rotate(-5deg)'},{transform:'rotate(4deg)'},{transform:'none'}]:[{transform:'translateY(18px)',color:'#80ffff'},{transform:'none'}],450)

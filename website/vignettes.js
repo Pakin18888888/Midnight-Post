@@ -1,6 +1,8 @@
+import { chapters, playChapter } from './campus.js'
 import { year } from './config.js'
 export const tones = ['#85d8ff', '#ffa4c9', '#ffcf71', '#83d9b1', '#b9a0ff']
 export const skies = {
+  ...chapters,
   reunion: ['#15284d', '#58598e', '#ffb693', '#46376e'],
   rivalry: ['#061638', '#12396a', '#70c795', '#0c435a'],
   paths: ['#082838', '#257173', '#ffad75', '#30435e'],
@@ -220,6 +222,7 @@ export function vignette({
         })
     })
   }
+  if(Object.hasOwn(chapters,motif))return playChapter({c,t,motif,take,z,actor,line,dot,glow,path,star,curve,ink,cream,linear,place,box,label,pair,hall,desk,chat})
   c.save()
   const sweep = sin(PI * take.push)
   const focus = {
