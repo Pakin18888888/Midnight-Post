@@ -1,3 +1,4 @@
+import { garden, accents } from './chapter-art.js'
 import { gsap } from 'gsap'
 const clamp = (x) => Math.max(0, Math.min(1, x))
 const curve = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x))
@@ -107,7 +108,8 @@ export function cast(c, take, X, Y, u, t, tools) {
         ? 1.36
         : 1.53
   const lens = Math.min(scale * zoom, (u / 525) * Math.max(0.86, limit))
-  c.scale(lens, lens)
+  const pull = k===8 && c.canvas.dataset.motif==='voice' ? 1-.21*z : 1
+  c.scale(lens*pull, lens*pull)
   c.lineCap = 'round'
   function line(points, color, width) {
     c.beginPath()
@@ -191,7 +193,9 @@ export function cast(c, take, X, Y, u, t, tools) {
   const gap = 110 - 76 * meet - 16 * curve((a - 0.76) / 0.24)
   const walk = sin(PI * clamp(a / 0.36)) + sin(PI * clamp((a - 0.43) / 0.26))
   const motif = c.canvas.dataset.motif
-  if (k === 6 && motif === 'edit') {
+  if (k === 5 && motif === 'flowers') {
+    garden({c,actor,ink,curve,a,z,t,line,dot,glow,path})
+  } else if (k === 6 && motif === 'edit') {
     const tones = ['#61edf7', '#ffbd92', '#db99ff']
     for (let side of [-1, 1]) {
       const x = side * 98
@@ -687,6 +691,30 @@ export function cast(c, take, X, Y, u, t, tools) {
     c.restore()
     for (let j = 0; j < 14; j++)
       dot(boat + 8 * sin(j + t), 114 + j * 3, 38 - j * 2, '#ffefcd72', 0.7)
+  }
+  accents({c,motif,frame:take.frame,z,t,curve,actor,ink,star,line,dot,glow,path})
+  if(motif==='voice' && z>0 && z<1){
+    c.save()
+    c.globalAlpha*=beat
+    c.translate(200-400*z,-83)
+    c.rotate(-.09)
+    for(let i=0;i<9;i++){
+      c.save()
+      c.translate((i-4)*54,0)
+      c.fillStyle='#23122d'
+      c.fillRect(-27,-24,54,48)
+      c.fillStyle=cream
+      for(let j=-22;j<24;j+=7)for(const y of [-22,19])c.fillRect(j,y,4,3)
+      c.beginPath()
+      c.rect(-25,-17,50,34)
+      c.clip()
+      c.fillStyle='#955885'
+      c.fillRect(-25,-17,50,34)
+      c.scale(.135,.135)
+      cast(c,{...take,p:.2+.1*i,frame:i,zoom:1,flash:0,push:0},0,0,440,t,tools)
+      c.restore()
+    }
+    c.restore()
   }
   if (flash) star(0, -35, flash * 32)
   c.restore()

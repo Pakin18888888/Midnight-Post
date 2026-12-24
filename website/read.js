@@ -578,6 +578,28 @@ function finish() {
     button('close', 'ปิดจดหมาย') +
     '</nav></section>'
   const final = $('.finale')
+  const {closingLine,endingChoices} = current.scenes[0] || {}
+  if(closingLine){
+    const note=document.createElement('p')
+    note.textContent=closingLine
+    final.querySelector('nav').before(note)
+  }
+  if(Array.isArray(endingChoices)){
+    const choices=document.createElement('nav')
+    const result=document.createElement('p')
+    result.setAttribute('role','status')
+    endingChoices.forEach((text,i)=>{
+      const option=document.createElement('button')
+      option.textContent=text
+      option.onclick=()=>{
+        result.textContent=i?'บิดอีกแล้ววว 555 ไว้ตาหน้าก็ได้':'เข้าทีมแล้ว! คืนนี้เจอกันในเกมนะ'
+        if(!reduced) result.animate(i?[{transform:'rotate(-5deg)'},{transform:'rotate(4deg)'},{transform:'none'}]:[{transform:'translateY(18px)',color:'#80ffff'},{transform:'none'}],450)
+      }
+      choices.append(option)
+    })
+    final.querySelector('nav').before(choices,result)
+  }
+  view.scrollTop=0
   if (preview && current.sandbox) responses(final, 'sandbox')
   else if (!preview) responses(final, current.replyTicket)
   final.dataset.world = Math.floor(k / 3)
