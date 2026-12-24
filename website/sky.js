@@ -1,3 +1,4 @@
+import { skies, tones } from './vignettes.js'
 import { cast } from './story-motion.js'
 export const names = [
   'Player Two',
@@ -151,6 +152,7 @@ export function sky(canvas) {
             : (cam?.y ?? 0.41)),
       r = u * (k < 0 ? 0.176 : 0.18)
     const bg =
+      (k>=0 && Object.hasOwn(skies,canvas.dataset.motif) && skies[canvas.dataset.motif]) ||
       palettes[k] ||
       (A
         ? ['#342455', '#d56d92', '#ffc38e', '#735187']
@@ -161,6 +163,10 @@ export function sky(canvas) {
             : ['#100d29', '#302059', '#8a53ad', '#ffc39c'])
     c.fillStyle = linear(0, h * 0.85, ...bg)
     c.fillRect(0, 0, w, h)
+    if(k>=0 && canvas.dataset.motif==='sketch'){
+      c.fillStyle=(tones[+canvas.dataset.paint||0]||tones[0])+'55'
+      c.fillRect(0,0,w,h)
+    }
     glow(X, Y, u * 0.75, end ? '#ffbb8fbb' : '#cf81ef55')
     c.save()
     c.translate(0, k < 0 ? (1 - ease) * h * 0.33 : 0)

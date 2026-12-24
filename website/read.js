@@ -11,6 +11,7 @@ function stopMotion() {
 }
 import { api, main, $, esc } from './post.js'
 import { sky, names } from './sky.js'
+import { tones } from './vignettes.js'
 import { year, sender } from './config.js'
 import { gsap } from 'gsap'
 import { connect, cue } from './animations/score.js'
@@ -312,6 +313,8 @@ function show() {
   soundtrack(k)
   canvas.dataset.kind = k
   canvas.dataset.motif = s.motif || d.scenes[0]?.motif || ''
+  canvas.dataset.versus = d.scenes[0].versus || ''
+  canvas.dataset.signature = d.sender || sender
   main.dataset.tone = k
   stopMotion()
   travel = direct(canvas, k, index, d.scenes.length, long, false, reduced)
@@ -373,7 +376,7 @@ function show() {
       ? button(
           'next',
           index === d.scenes.length - 1
-            ? 'ข้ามปีด้วยกัน'
+            ? d.scenes[0].finalButton || 'ข้ามปีด้วยกัน'
             : s.next ||
                 (k === 0 ? ['เข้าเกม', 'อีกตาไหม', 'รับคำชวน'][index] : null) ||
                 'ถัดไป',
@@ -497,6 +500,30 @@ function show() {
       }
     }
   }
+  if (!long && index===d.scenes.length-1 && canvas.dataset.motif==='sketch'){
+    const colors=document.createElement('div')
+    colors.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:5px'
+    const caption=document.createElement('small')
+    caption.setAttribute('aria-live','polite')
+    const labels=['ฟ้า · ความสงบ','ชมพู · ความสุข','เหลือง · ความสดใส','เขียว · การเติบโต','ม่วง · ความฝัน']
+    const select=i=>{
+      canvas.dataset.paint=i
+      caption.textContent=labels[i]
+      Array.from(colors.children).forEach((b,j)=>{
+        b.setAttribute('aria-pressed',String(i===j))
+        b.style.outline=i===j?'2px solid white':'none'
+      })
+    }
+    tones.forEach((tone,i)=>{
+      const b=document.createElement('button')
+      b.style.cssText='width:44px;height:44px;min-width:0;min-height:0;padding:0;border-radius:50%;background:'+tone
+      b.setAttribute('aria-label',labels[i])
+      b.onclick=e=>{e.stopPropagation();select(i)}
+      colors.append(b)
+    })
+    target.append(colors,caption)
+    select(+canvas.dataset.paint||0)
+  }
   if ($('#next')) $('#next').onclick = next
   if ($('#back'))
     $('#back').onclick = () => {
@@ -592,12 +619,39 @@ function finish() {
       const option=document.createElement('button')
       option.textContent=text
       option.onclick=()=>{
-        result.textContent=i?'บิดอีกแล้ววว 555 ไว้ตาหน้าก็ได้':'เข้าทีมแล้ว! คืนนี้เจอกันในเกมนะ'
+        if(canvas.dataset.motif==="globe") canvas.dataset.spin=performance.now()
+        result.textContent=current.scenes[0].choiceResponses?.[i] ?? (i?'บิดอีกแล้ววว 555 ไว้ตาหน้าก็ได้':'เข้าทีมแล้ว! คืนนี้เจอกันในเกมนะ')
         if(!reduced) result.animate(i?[{transform:'rotate(-5deg)'},{transform:'rotate(4deg)'},{transform:'none'}]:[{transform:'translateY(18px)',color:'#80ffff'},{transform:'none'}],450)
       }
       choices.append(option)
     })
     final.querySelector('nav').before(choices,result)
+  }
+  if(canvas.dataset.motif==='sketch'){
+    const save=document.createElement('button')
+    save.textContent='บันทึกภาพวาดของฉัน'
+    save.onclick=()=>{
+      const page=document.createElement('canvas')
+      page.width=1080;page.height=1350
+      const ctx=page.getContext('2d')
+      ctx.fillStyle='#fff4de';ctx.fillRect(0,0,1080,1350)
+      const shot=canvas.take
+      const x=canvas.width*(innerWidth<=740 && innerHeight>=innerWidth?.5:shot.x)
+      const y=canvas.height*(innerWidth<=740 && innerHeight>=innerWidth?.29:shot.y)
+      const r=Math.min(canvas.width,canvas.height)*.38
+      ctx.drawImage(canvas,x-r,y-r,r*2,r*2,50,50,980,980)
+      ctx.fillStyle='#193556';ctx.textAlign='center';ctx.font='italic 58px serif'
+      ctx.fillText('A Little Masterpiece',540,1135)
+      ctx.font='34px sans-serif'
+      ctx.fillText('Happy New Year '+year+'  ·  '+current.displayName,540,1230,950)
+      page.toBlob(blob=>{
+        if(!blob)return
+        const a=document.createElement('a')
+        a.href=URL.createObjectURL(blob);a.download='masterpiece-'+year+'.png';a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+      })
+    }
+    final.querySelector('nav').before(save)
   }
   view.scrollTop=0
   if (preview && current.sandbox) responses(final, 'sandbox')

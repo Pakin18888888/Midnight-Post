@@ -1,3 +1,4 @@
+import { skies, vignette } from './vignettes.js'
 import { garden, accents } from './chapter-art.js'
 import { gsap } from 'gsap'
 const clamp = (x) => Math.max(0, Math.min(1, x))
@@ -193,7 +194,9 @@ export function cast(c, take, X, Y, u, t, tools) {
   const gap = 110 - 76 * meet - 16 * curve((a - 0.76) / 0.24)
   const walk = sin(PI * clamp(a / 0.36)) + sin(PI * clamp((a - 0.43) / 0.26))
   const motif = c.canvas.dataset.motif
-  if (k === 5 && motif === 'flowers') {
+  if (Object.hasOwn(skies,motif)) {
+    vignette({c,motif,t,take,z,actor,line,dot,glow,path,star,curve,ink,cream,linear})
+  } else if (k === 5 && motif === 'flowers') {
     garden({c,actor,ink,curve,a,z,t,line,dot,glow,path})
   } else if (k === 6 && motif === 'edit') {
     const tones = ['#61edf7', '#ffbd92', '#db99ff']
