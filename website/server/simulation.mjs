@@ -3,6 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import fs from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { seal } from './office-box.js'
+import { openShared } from './shared.js'
 import { load, dispatch, clock } from './store.js'
 export async function simulation(rows, local) {
   if (local) process.env.MIDNIGHT_ADMIN_KEY = local.key
@@ -162,6 +163,7 @@ export async function simulation(rows, local) {
     },
   }
   async function run(b) {
+    if (b.op === 'shared') return openShared(db,b,clock)
     if (b.op === 'gate') return clock(db)
     const ctx = await load(db, b)
     return dispatch(db, ctx, b)

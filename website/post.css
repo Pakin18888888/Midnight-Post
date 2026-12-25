@@ -1117,3 +1117,13 @@ main .read button.picture-hit:hover{outline:1px dashed #fff8}
 .campus-controls button[aria-pressed=true]{color:#fff;background:#285343;border-color:#bdf6d6}
 main:has(.read,.finale) header{position:absolute}
 main .read button.campus-hit{max-width:130px;max-height:100px}
+.shared-invite{border-top:1px solid #ffe5bb45;margin:20px auto 0;padding-top:16px;font-size:15px;line-height:1.6;color:#ffeaca}
+main #shared{display:flex;justify-content:center;align-items:center;min-height:54px;width:100%;margin:9px 0;padding:10px 14px;border:1px solid #ffe3aab3;background:#191438b8;color:#ffe6ba;font-size:17px;border-radius:28px}
+main #shared:is(:hover,:focus-visible){background:#483367;box-shadow:0 0 22px #fbc1ff47}
+#who [role=alert]:not(:empty){font-size:16px;line-height:1.65;color:#fff1cb;overflow-wrap:anywhere}
+@media(max-width:740px) and (orientation:portrait){
+ #who:has(#shared){padding-top:18svh;padding-bottom:max(4svh,env(safe-area-inset-bottom))}
+ #who:has(#shared) h2{font-size:clamp(21px,6.1vw,28px);text-shadow:0 2px 12px #100d29}
+ #who:has(#shared) input{margin:12px 0}
+ #who .shared-invite{margin-top:14px;padding-top:11px;font-size:14px}
+}
