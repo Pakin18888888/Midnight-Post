@@ -1176,3 +1176,17 @@ html:has(.scene-viewer[open]) { overflow: hidden }
   main .read[data-side=right] {padding-right:max(6vw,env(safe-area-inset-right))}
   main .read[data-side=left] {padding-left:max(6vw,env(safe-area-inset-left))}
 }
+
+/* Separate interactive story choices from the reading controls. */
+main .finale nav:has(+ [role=status]) { margin-bottom:20px }
+main .finale nav, main .responses, main .campus-controls { gap:14px }
+main .read :is(nav,.campus-controls,.scene-photo) { z-index:2 }
+@media (orientation:landscape) and (max-height:520px) {
+  main .read[data-side=center] > figure:not(.large) {
+    top:22svh;
+    right:6vw;
+    width:15vw;
+  }
+  main .read[data-side=center] > figure:not(.large) img { max-height:16svh }
+  main .read[data-side=center] > figure:not(.large) figcaption { display:none }
+}

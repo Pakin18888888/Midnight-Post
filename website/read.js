@@ -531,7 +531,7 @@ function show() {
   }
   if (!long && index===d.scenes.length-1 && canvas.dataset.motif==='sketch'){
     const colors=document.createElement('div')
-    colors.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:5px'
+    colors.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-block:16px'
     const caption=document.createElement('small')
     caption.setAttribute('aria-live','polite')
     const labels=['ฟ้า · ความสงบ','ชมพู · ความสุข','เหลือง · ความสดใส','เขียว · การเติบโต','ม่วง · ความฝัน']
