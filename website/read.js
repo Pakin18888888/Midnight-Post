@@ -1,4 +1,6 @@
 import { controls } from './campus-controls.js'
+import { readerCache } from './reader-cache.js'
+let cache=readerCache()
 import { responses } from './season.js'
 import { emphasis } from './highlights.js'
 import { musicContext, soundtrack } from './animations/music.js'
@@ -270,6 +272,9 @@ async function home() {
           'เหมือนว่าจดหมายฉบับนี้กำลังรอใครบางคนอยู่นะ ลองตรวจสอบชื่ออีกครั้งได้ไหม',
         )
       current = result.letter
+      cache = readerCache(current.bookmark)
+      const saved=cache.get()
+      const resume=Number.isInteger(saved) && saved>0 && saved<current.scenes.length && current.storyMode!=='letter'
       cue('light')
       view.innerHTML =
         '<section class="found"><em>หนึ่งซองจากดวงดาว</em><h2>ถึง' +
@@ -289,7 +294,8 @@ async function home() {
           )
           .join('') +
         '</svg>' +
-        button('open', 'เปิดจดหมาย') +
+        button('open', resume ? 'อ่านต่อ · ฉาก '+(saved+1) : 'เปิดจดหมาย') +
+        (resume ? button('restart','เริ่มอ่านใหม่') : '') +
         button('close', 'ปิดจดหมาย') +
         '</section>'
       scrollTo(0, 0)
@@ -299,7 +305,9 @@ async function home() {
           strokeDashoffset: 500,
           duration: 1.2,
         })
+      if(resume) $('#restart').onclick=()=>{cache.set(0);index=0;playTrack();mode=current.storyMode;show()}
       $('#open').onclick = () => {
+        index=resume?saved:0
         playTrack()
         mode = current.storyMode
         show()
@@ -323,6 +331,7 @@ function figure(s) {
     : ''
 }
 function show() {
+  if(!preview) cache.set(index)
   clearTimeout(timer)
   const d = current,
     s = d.scenes[index],
@@ -632,6 +641,7 @@ function show() {
     timer = setTimeout(next, Math.max(2, s.duration || 6) * 1000)
 }
 function finish() {
+  if(!preview) cache.set(0)
   if (!preview && current.replyTicket)
     api('finish', { ticket: current.replyTicket }).catch(() => {})
   clearTimeout(timer)
@@ -737,7 +747,7 @@ function finish() {
   window.scrollTo(0,0)
   view.scrollTop=0
   if (preview && current.sandbox) responses(final, 'sandbox')
-  else if (!preview) responses(final, current.replyTicket, current.sent)
+  else if (!preview) responses(final, current.replyTicket, current.sent, cache)
   final.dataset.world = Math.floor(k / 3)
   $('#again').onclick = $('#close').onclick = reset
   if (!reduced) {

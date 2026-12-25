@@ -91,7 +91,7 @@ export async function start() {
   document.addEventListener('visibilitychange', visible)
   await sync()
 }
-export function responses(final, ticket, sent = {}) {
+export function responses(final, ticket, sent = {}, cache) {
   if (!ticket) return
   document.querySelectorAll('.replyBox').forEach((el) => el.remove())
   const bar = document.createElement('div')
@@ -117,6 +117,14 @@ export function responses(final, ticket, sent = {}) {
     write.disabled = true
     write.textContent = 'ส่งคำตอบแล้ว'
   }
+  area.oninput=()=>cache?.save(area.value)
+  if(sent.text)cache?.save('')
+  else if(cache) cache.draft().then(text=>{
+    if(text && !area.value && !write.disabled){
+      area.value=text
+      write.textContent='เขียนตอบต่อ'
+    }
+  })
   write.onclick = () => dialog.showModal()
   form.lastElementChild.onclick = () => dialog.close()
   async function submit(isHeart) {
@@ -125,6 +133,7 @@ export function responses(final, ticket, sent = {}) {
     const out = isHeart ? status : form.querySelector('p')
     const button = isHeart ? heart : form.querySelector('button')
     button.disabled = true
+    if(!isHeart)area.readOnly=true
     out.textContent = 'กำลังส่ง…'
     try {
       if (
@@ -143,11 +152,17 @@ export function responses(final, ticket, sent = {}) {
         write.textContent = 'ส่งคำตอบแล้ว'
         write.disabled = true
         area.value = ''
+        cache?.save('')
       }
       status.textContent = isHeart ? 'ส่งหัวใจแล้ว' : 'ส่งข้อความเรียบร้อย'
       cue('light')
     } catch {
       button.disabled = false
+      if(!isHeart){
+        area.readOnly=false
+        button.textContent='ลองส่งอีกครั้ง'
+        cache?.save(area.value)
+      }
       out.textContent = 'ส่งไม่สำเร็จ ลองอีกครั้งหรือเปิดจดหมายใหม่'
     }
   }

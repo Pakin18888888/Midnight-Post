@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { ticket } from './season.js'
+import { bookmark, ticket } from './season.js'
 import { sender, year } from "../config.js";
 import { normalize } from "./lookup.js";
 import { seal, unseal } from "./office-box.js";
@@ -81,10 +81,12 @@ export async function openShared(db, b, clock) {
       if (saved.error) throw saved.error
     }
   }
+  const event = await db.from('mp_events').upsert({k,owner:k},{onConflict:'k',ignoreDuplicates:true})
+  if(event.error) throw event.error
   const replyTicket = ticket(k, year, owner, owner.slice(0,32))
   const prior = await db.from('mp_replies').select('body').eq('k',replyTicket.split('.')[2]).eq('owner',k).maybeSingle()
   if (prior.error) throw prior.error
   const message = prior.data && unseal(prior.data.body)
-  return { letter: { ...sharedLetter(name), replyTicket,
+  return { letter: { ...sharedLetter(name), replyTicket, bookmark:bookmark(k,year,owner),
     sent: {heart: !!message?.heart, text: !!message?.text} } }
 }

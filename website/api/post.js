@@ -61,7 +61,7 @@ export default async function handler(req, res) {
       await limit(
         op + ':' + ip,
         {
-          shared: 60,
+          shared: 300,
           open: 180,
           status: 240,
           reply: 300,
@@ -72,6 +72,8 @@ export default async function handler(req, res) {
       )
       if (['open', 'status'].includes(op) && b.token)
         await limit(op + ':' + ip + ':' + b.token, op === 'open' ? 20 : 90)
+      if (op === 'shared' && /^[a-f0-9]{64}$/.test(b.browser))
+        await limit('guest:' + ip + ':' + b.browser, 20)
     } else check(auth, 401)
     if (op === 'shared') return send(await openShared(db,b,clock))
     let ctx = await load(db, b),

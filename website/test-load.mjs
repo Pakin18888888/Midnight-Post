@@ -1,3 +1,5 @@
+import {scheduledBackup} from './server/store.js'
+import {year} from './config.js'
 import { simulation } from './server/simulation.mjs'
 import { randomUUID, randomBytes } from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -13,12 +15,12 @@ const sample = Array.from({ length: 101 }, (_, i) => ({
   draft: {
     displayName: 'Test ' + i,
     aliases: ['test' + i],
-    access: i % 2 ? 'name' : 'public',
+    access: 'name',
     status: 'published',
     scenes: [{ text: 'Test ' + i }],
   },
 }))
-const { pg, run, query } = await simulation(sample)
+const { pg, run, query, db } = await simulation(sample)
 const server = http.createServer(async (req, res) => {
   try {
     let json = ''
@@ -41,7 +43,7 @@ const send = async (b) => {
 }
 const req = (i) => ({
   op: 'open',
-  token: i % 2 ? sample[i].token : '',
+  token: sample[i].token,
   name: 'test' + i,
   requestId: randomBytes(16).toString('hex'),
 })
@@ -68,6 +70,7 @@ const batch = async (jobs) => {
 try {
   await run({ op: 'gate' })
   const requests = Array.from({ length: 100 }, (_, i) => req(i))
+  assert(!(await send({...requests[0],token:''})).letter)
   const opened = await batch(requests)
   opened.forEach(({ letter }, i) =>
     assert.equal(letter.displayName, 'Test ' + i),
@@ -137,6 +140,31 @@ try {
   await run({ op: 'delete', id: sample[0].id })
   await run({ op: 'restoreDeleted', id: sample[0].id })
   assert.equal((await run({ op: 'list' })).rows[0].active, false)
+  const guests = await batch(Array.from({length:100},(_,i)=>({
+    op:'shared',name:'Test '+i,browser:randomBytes(32).toString('hex')
+  })))
+  assert(guests.every(({letter})=>letter.scenes[0].title==='ถึงคนที่แวะมาคืนนี้'))
+  const replies=await batch(guests.map(({letter})=>({
+    op:'reply',ticket:letter.replyTicket,heart:true,message:'thanks'
+  })))
+  assert(replies.every(x=>x.ok))
+  const after=await run({op:'summary'})
+  assert.equal(after.sharedMessages.length,100)
+  assert(after.sharedMessages.every(m=>m.text==='thanks' && m.heart))
+  assert.equal(after.rows.flatMap(row=>row.messages).length,100)
+  const jan=Date.parse(year+'-01-01T00:00:00+07:00')
+  await query("update mp_events set created=$1 where owner like 'guest:%'",[new Date(jan+10000)])
+  await query("update mp_events set created=$1 where owner not like 'guest:%'",[new Date(jan+1000)])
+  const stats=await run({op:'summary'})
+  assert.equal(stats.timeline.length,201)
+  assert.equal(stats.timeline[0].shared,false)
+  assert.equal(stats.timeline.at(-1).shared,true)
+  assert.equal(await scheduledBackup(db,jan-1000),'created')
+  assert.equal(await scheduledBackup(db,jan+10000),'created')
+  assert.equal(await scheduledBackup(db,jan+11000),'verified')
+  assert.equal(await scheduledBackup(db,jan+8*86400000),'inactive')
+  console.log('First-open order and backup slots OK')
+  console.log('PASS 100 shared, 100 shared responses, separate inboxes')
   console.log(
     'PASS 100 distinct, 100 replies + hearts, 100 finishes, cap=1, 100 same, dedup, restore',
   )

@@ -90,13 +90,33 @@ try {
   assert.equal(await a.locator('h2').innerText(),'ถึงนัท')
   await a.locator("#open").click({ timeout: 5000 });
   assert.equal(await a.locator('.story em').innerText(),'ถึงคนที่แวะมาคืนนี้')
-  for (let i = 0; i < 4; i++) await a.locator("#next").click({ timeout: 4000 });
+  await a.click('#next')
+  await a.reload()
+  await a.getByLabel('ชื่อเล่น').fill('นัท')
+  await a.click('#find')
+  await a.waitForSelector('#restart')
+  await a.click('#open')
+  assert.equal(await a.getAttribute('.story','data-index'),'1')
+  for (let i = 1; i < 4; i++) await a.locator("#next").click({ timeout: 4000 });
   await a.locator("#again").waitFor({ timeout: 4000 });
   await a.click('.responses button:first-child')
   await a.waitForSelector('.responses [aria-pressed=true]')
   await a.click('.responses button:nth-child(2)')
   await a.fill('.replyBox textarea','สวัสดี <b>คิน</b>')
+  await a.route('**/api/post',route=>route.abort())
   await a.click('.replyBox button')
+  await a.getByText('ลองส่งอีกครั้ง',{exact:true}).waitFor({timeout:5000})
+  assert(!(await a.evaluate(()=>JSON.stringify(localStorage))).includes('สวัสดี'))
+  await a.unroute('**/api/post')
+  await a.reload()
+  await a.getByLabel('ชื่อเล่น').fill('นัท')
+  await a.click('#find')
+  await a.click('#open')
+  for(let j=0;j<4;j++)await a.click('#next')
+  await a.getByText('เขียนตอบต่อ',{exact:true}).click({timeout:5000})
+  assert.equal(await a.inputValue('.replyBox textarea'),'สวัสดี <b>คิน</b>')
+  await a.click('.replyBox button')
+  console.log('Resume, failed send, encrypted draft and retry OK')
   await a.waitForSelector('.responses button:nth-child(2):disabled')
   await admin.click('[data-do=nav0]')
   await admin.click('.inbox summary')
@@ -104,6 +124,12 @@ try {
   await admin.click('[data-source=shared]')
   assert.equal(await admin.textContent('.inbox article p'),'สวัสดี <b>คิน</b>')
   assert.equal(await admin.textContent('.inbox article b'),'นัท ♥')
+  const pdf=admin.waitForEvent('download')
+  await admin.click('[value=book]')
+  const {PDFDocument}=await import('pdf-lib')
+  const doc=await PDFDocument.load(fs.readFileSync(await (await pdf).path()))
+  assert.equal(doc.getPageCount(),1)
+  console.log('PDF decoded OK')
   await admin.click('[data-photo]')
   const download = admin.waitForEvent('download')
   await admin.click('.replyArt a')
@@ -129,6 +155,12 @@ try {
   await b.getByText("ถึงนัท2", { exact: true }).waitFor({ timeout: 4000 });
   const c = await visit(1280, "เพื่อน");
   await c.locator("#open").waitFor({ timeout: 5000 });
+  await c.click('#open')
+  for(let j=0;j<4;j++)await c.click('#next')
+  await c.click('.responses button:first-child')
+  await c.waitForSelector('.responses [aria-pressed=true]')
+  await admin.locator('.mailNotice:not(:empty)').waitFor({timeout:28000})
+  console.log('Live inbox notification OK')
   assert.deepEqual(errors, []);
   console.log("360/390/1280 shared name, retry, ending, same browser OK");
 } finally {

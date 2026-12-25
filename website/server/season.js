@@ -21,6 +21,9 @@ function sign(data) {
     .update('response/v1/' + data)
     .digest('base64url')
 }
+export function bookmark(id, version, token) {
+  return sign('bookmark/' + id + '/' + version + '/' + token)
+}
 export function ticket(id, version, token, requestId) {
   const data = [
     id,

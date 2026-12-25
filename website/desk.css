@@ -530,3 +530,6 @@ body.desk {
   background: #c9b5f4;
   color: #15132b;
 }
+
+.mailNotice:not(:empty){padding:12px 16px;border-left:3px solid #ffd89f;color:#ffe7bd;background:#30244b;margin-block:12px;border-radius:8px}
+.firstReads{line-height:2;overflow-wrap:anywhere;padding-inline-start:1.7rem}

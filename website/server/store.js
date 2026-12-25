@@ -58,7 +58,7 @@ async function commit(db, batch) {
 async function one(db, k) {
   return result(db.from('mp_docs').select('*').eq('k', k).maybeSingle())
 }
-async function backupMedia(db) {
+async function backupMedia(db, prefix='backup-60fba6b') {
   const source = db.storage.from('midnight-images')
   const list = await result(source.list('', { limit: 1000 }))
   check(list.length < 1000, 503)
@@ -68,7 +68,7 @@ async function backupMedia(db) {
       const bytes = Buffer.from(
         await (await result(source.download(f.name))).arrayBuffer(),
       )
-      const path = 'backup-60fba6b/' + f.name
+      const path = prefix + '/' + f.name
       await db.storage
         .from('midnight-backups')
         .upload(path, bytes, {
@@ -221,7 +221,26 @@ async function inbox(db, s) {
   }
   for (const r of s.rows)
     for (const m of r.messages) Object.assign(m, s.flags?.[m.nonce] || {})
-  return sharedMessages
+  const since = Date.parse(year + '-01-01T00:00:00+07:00')
+  const first = new Map()
+  for (const event of events) {
+    const at = Date.parse(event.created)
+    if (!(at >= since)) continue
+    const id = event.owner.startsWith('guest:') ? event.owner : event.owner.split(':')[0]
+    if (!first.has(id) || first.get(id)>at) first.set(id,at)
+  }
+  const timeline=[]
+  const guests=[...first.keys()].filter(id=>id.startsWith('guest:'))
+  const names=new Map()
+  for(let i=0;i<guests.length;i+=75) {
+    const group=await result(db.from('mp_docs').select('k,body').in('k',guests.slice(i,i+75)))
+    for(const row of group) names.set(row.k,unseal(row.body).name)
+  }
+  for(const [id,at] of first){
+    const name=names.get(id) || byId.get(id)?.draft.displayName
+    if(name) timeline.push({name,at,shared:names.has(id)})
+  }
+  return {sharedMessages,timeline:timeline.sort((a,b)=>a.at-b.at)}
 }
 async function record(db, r, m) {
   const k = m.nonce
@@ -270,10 +289,10 @@ export async function dispatch(db, ctx, b) {
   const { s, docs, save } = ctx
   const r = s.rows[0]
   if (['list', 'summary'].includes(b.op)) {
-    const sharedMessages = await inbox(db, s)
+    const {sharedMessages,timeline} = await inbox(db, s)
     if (b.op === 'summary')
       return {
-        sharedMessages,
+        sharedMessages,timeline,
         rows: s.rows.map(({ messages, reads, finished, draft }) => ({
           messages,
           reads,
@@ -282,6 +301,7 @@ export async function dispatch(db, ctx, b) {
         })),
       }
     const [view] = await office(s, b, db)
+    view.timeline = timeline
     view.sharedMessages = sharedMessages
     view.trash = (s.trash || []).map(({ row, at }) => ({
       id: row.id,
@@ -339,30 +359,7 @@ export async function dispatch(db, ctx, b) {
       return s.rows.some((x) => x.id === id)
     }
   }
-  if (b.op === 'backup') {
-    const entries = {}
-    for (const table of [
-      'mp_docs',
-      'mp_events',
-      'mp_reads',
-      'mp_hearts',
-      'mp_replies',
-    ])
-      entries[table] = await all(db, table)
-    const path = 'snapshots/' + Date.now() + '.json'
-    const bytes = Buffer.from(JSON.stringify(entries))
-    const bucket = db.storage.from('midnight-backups')
-    await result(
-      bucket.upload(path, bytes, { contentType: 'application/json' }),
-    )
-    check(
-      digest(
-        Buffer.from(await (await result(bucket.download(path))).arrayBuffer()),
-      ) === digest(bytes),
-      503,
-    )
-    return { path }
-  }
+  if (b.op === 'backup') return snapshot(db)
   if (['reply','finish'].includes(b.op) && String(b.ticket).startsWith('guest:')) {
     const id = String(b.ticket).split('.')[0]
     if (!/^guest:[a-f0-9]{64}$/.test(id) || gate(s.settings).opensAt) return {}
@@ -416,4 +413,55 @@ export async function dispatch(db, ctx, b) {
   if (b.op === 'save' && s.recovery) delete s.recovery[out.id]
   check(await save(), 412)
   return out
+}
+
+async function snapshot(db,stamp=Date.now()) {
+    const bucket = db.storage.from('midnight-backups')
+    check((await result(db.storage.getBucket('midnight-backups'))).public === false,503)
+    const media = await backupMedia(db,'media-'+stamp)
+    const entries = { media, created:new Date().toISOString() }
+    for (const table of [
+      'mp_docs',
+      'mp_events',
+      'mp_reads',
+      'mp_hearts',
+      'mp_replies',
+    ])
+      entries[table] = await all(db, table)
+    const path = 'snapshots/' + stamp + '.json'
+    const bytes = Buffer.from(JSON.stringify(entries))
+    await result(
+      bucket.upload(path, bytes, { contentType: 'application/json' }),
+    )
+    check(
+      digest(
+        Buffer.from(await (await result(bucket.download(path))).arrayBuffer()),
+      ) === digest(bytes),
+      503,
+    )
+    return {path,media}
+}
+
+// Only fixed server-selected slots. No caller-supplied bucket, path, time or data.
+export async function scheduledBackup(db, now=Date.now()) {
+  const start=Date.parse(year+'-01-01T00:00:00+07:00')
+  const day=86400000
+  const slot=Math.floor((now-start)/day)
+  if(slot>6 || slot < -10) return 'inactive'
+  const k='snapshot:'+year+':'+(slot<0?'before':slot)
+  const prior=await one(db,k)
+  if(prior){
+    const status=unseal(prior.body)
+    if(status.done) return 'verified'
+    if(now-status.started<180000) return 'running'
+    const locked=await result(db.from('mp_docs').update({body:seal({started:now}),v:prior.v+1}).eq('k',k).eq('v',prior.v).select('v'))
+    if(!locked.length) return 'running'
+  }else{
+    const {error}=await db.from('mp_docs').insert({k,body:seal({started:now})})
+    if(error?.code==='23505')return 'running'
+    check(!error,503)
+  }
+  const copy=await snapshot(db,now)
+  await result(db.from('mp_docs').update({body:seal({done:true,...copy})}).eq('k',k))
+  return 'created'
 }

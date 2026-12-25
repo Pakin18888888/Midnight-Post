@@ -1,4 +1,4 @@
-import { gate, feedback, ticket, validateSettings } from "./season.js";
+import { gate, feedback, bookmark, ticket, validateSettings } from "./season.js";
 import {
   randomUUID,
   randomBytes,
@@ -132,6 +132,7 @@ export async function office(state, b, db) {
     return [
       {
         letter: {
+          bookmark: bookmark(r.id, r.accessRev ?? r.rev, token),
           replyTicket: ticket(
             r.id,
             r.accessRev ?? r.rev,

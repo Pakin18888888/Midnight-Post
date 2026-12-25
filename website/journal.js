@@ -1,16 +1,22 @@
 import { esc } from './post.js'
 import { normalize } from './server/lookup.js'
-export function dashboard(panel, rows, call, say, date, sharedMessages = []) {
+export function dashboard(panel, rows, call, say, date, sharedMessages = [], timeline = []) {
   const originals = rows
   const host = document.createElement('div')
   panel.prepend(host)
   host.innerHTML =
-    '<details class="inbox"><summary></summary><div class="mailSources" role="group" aria-label="ประเภทจดหมาย"><button type="button" data-source="private"></button><button type="button" data-source="shared"></button></div><div class="tools"><select aria-label="กรอง"><option value="">ทั้งหมด</option><option value="fresh">ยังไม่อ่าน</option><option value="favorite">รายการโปรด</option><option value="pinned">ปักหมุด</option></select><select aria-label="ขนาด"><option>ต้นฉบับ</option><option>Story 1080 × 1920</option></select><select aria-label="โทนภาพ"><option>กลางคืน</option><option>ป่าสน</option><option>รุ่งเช้า</option><option>เลือกสีเอง</option></select><input type="color" aria-label="สีท้องฟ้า" value="#614989"><button value="zip">โหลด ZIP</button><button value="grid">รวมภาพ</button></div><div class="feed"></div></details><div class="tools"><button value="test">ซ้อมเปิดจดหมาย</button><button value="clock">ซ้อม 23:59:50</button></div><details><summary>เส้นทางจดหมาย</summary><div class="tracking"></div></details>'
+    '<details class="inbox"><summary></summary><div class="mailSources" role="group" aria-label="ประเภทจดหมาย"><button type="button" data-source="private"></button><button type="button" data-source="shared"></button></div><div class="tools"><select aria-label="กรอง"><option value="">ทั้งหมด</option><option value="fresh">ยังไม่อ่าน</option><option value="favorite">รายการโปรด</option><option value="pinned">ปักหมุด</option></select><select aria-label="ขนาด"><option>ต้นฉบับ</option><option>Story 1080 × 1920</option></select><select aria-label="โทนภาพ"><option>กลางคืน</option><option>ป่าสน</option><option>รุ่งเช้า</option><option>เลือกสีเอง</option></select><input type="color" aria-label="สีท้องฟ้า" value="#614989"><button value="book">สมุด PDF ทั้งสองกล่อง</button><button value="zip">โหลด ZIP</button><button value="grid">รวมภาพ</button></div><div class="feed"></div></details><div class="tools"><button value="test">ซ้อมเปิดจดหมาย</button><button value="clock">ซ้อม 23:59:50</button></div><details><summary>ใครเปิดก่อนหลังเที่ยงคืน · เวลาไทย</summary><ol class="firstReads"></ol></details><details><summary>เส้นทางจดหมาย</summary><div class="tracking"></div></details>'
   const q = (s) => host.querySelector(s),
     [filter, size, tint] = host.querySelectorAll('select')
   let shared = false, items = [],
     busy = false
+  let book=[], previous
+  const alert=document.createElement('div')
+  alert.setAttribute('role','status')
+  alert.className='mailNotice'
+  host.prepend(alert)
   function draw() {
+    q('.firstReads').innerHTML=timeline.map(x=>'<li><b>'+esc(x.name)+'</b> · '+(x.shared?'กลาง':'ส่วนตัว')+' · '+date(x.at)+'</li>').join('') || '<li>ยังไม่มีผู้เปิดหลังเที่ยงคืน</li>'
     const live = rows.filter((r) => r.draft.status === 'published')
     const privateMessages = rows
       .flatMap((r) =>
@@ -31,6 +37,10 @@ export function dashboard(panel, rows, call, say, date, sharedMessages = []) {
       button.textContent = (guest ? 'จดหมายกลาง · ' : 'ส่วนตัว · ') + (guest ? sharedMessages : privateMessages).length
     }
     const combined = [...privateMessages,...sharedMessages]
+    book=[...combined].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
+    const fresh=combined.filter(m=>previous && previous.get(m.nonce)!==m.at)
+    if(fresh.length) alert.textContent='มีหัวใจหรือคำตอบใหม่ '+fresh.length+' รายการ · '+new Date().toLocaleTimeString('th-TH')
+    previous=new Map(combined.map(m=>[m.nonce,m.at]))
     q('summary').textContent =
       'ข้อความตอบกลับและหัวใจ · ' +
       combined.length +
@@ -104,8 +114,9 @@ export function dashboard(panel, rows, call, say, date, sharedMessages = []) {
     if (document.hidden || busy || document.querySelector('dialog[open]'))
       return
     try {
-      const {rows:next, sharedMessages:guests=[]} = await call('summary')
-      if (!busy && JSON.stringify([rows,sharedMessages]) !== JSON.stringify([next,guests])) {
+      const {rows:next, sharedMessages:guests=[],timeline:history=[]} = await call('summary')
+      if (!busy && JSON.stringify([rows,sharedMessages,timeline]) !== JSON.stringify([next,guests,history])) {
+        timeline = history
         sharedMessages = guests
         rows = next
         draw()
@@ -128,6 +139,13 @@ export function dashboard(panel, rows, call, say, date, sharedMessages = []) {
       m = items[+b.closest('article')?.dataset.j]
     busy = b.disabled = true
     try {
+      if(op==='book'){
+        if(!book.length) return say('ยังไม่มีคำตอบสำหรับทำสมุด')
+        const {saveBook}=await import('./keepsake.js')
+        await saveBook(book,(i,n)=>say('กำลังทำสมุด '+i+' / '+n))
+        say('สร้างสมุดคำตอบเรียบร้อย')
+        return
+      }
       if (op === 'clock' || op === 'test')
         return await rehearse(originals, call, op)
       if (['pinned', 'read', 'favorite'].includes(op)) {

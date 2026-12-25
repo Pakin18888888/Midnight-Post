@@ -1190,3 +1190,5 @@ main .read :is(nav,.campus-controls,.scene-photo) { z-index:2 }
   main .read[data-side=center] > figure:not(.large) img { max-height:16svh }
   main .read[data-side=center] > figure:not(.large) figcaption { display:none }
 }
+
+.found #restart{margin:16px 8px 0}
