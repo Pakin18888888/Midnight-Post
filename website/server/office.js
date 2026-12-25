@@ -83,10 +83,8 @@ export async function office(state, b, db) {
     );
     const key = normalize(name),
       matches = (d) => d.aliases.map(normalize).includes(key);
-    const r = token
-      ? rows.find((r) => r.token === token && r.enabled)
-      : rows.find((r) => r.draft.access === "public" && matches(r.draft));
-    if (!token && !r) return [{}];
+    if (!token) return [{}];
+    const r = rows.find(r => r.token === token && r.enabled && r.draft.access !== "public");
     if (
       !r?.active ||
       Date.parse(r.expires) <= Date.now() ||
@@ -181,7 +179,7 @@ export async function office(state, b, db) {
         new Set(aliases).size === aliases.length &&
         d.displayName &&
         d.scenes.length &&
-        ["name", "pin", "public", "both"].includes(d.access),
+        ["name", "pin", "both"].includes(d.access),
     );
     check(
       !rows.some(

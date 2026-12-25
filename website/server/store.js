@@ -1,4 +1,3 @@
-import { sharedKey } from './shared.js'
 import { createHash } from 'node:crypto'
 import { seal, unseal } from './office-box.js'
 import { year } from '../config.js'
@@ -126,16 +125,12 @@ export async function clock(db) {
 export async function load(db, body) {
   const root = await required(db, 'root')
   const { ids, routes, ...s } = unseal(root.body)
-  const { op, token, name, ticket } = body
+  const { op, token, ticket } = body
   const client = ['open', 'status', 'reply', 'finish'].includes(op)
   const id = ['reply', 'finish'].includes(op)
     ? String(ticket).split('.')[0]
-    : client
-      ? routes.find((r) =>
-          token
-            ? r.token === token
-            : typeof name === 'string' && r.aliases.includes(normalize(name)),
-        )?.id
+    : client && typeof token === 'string' && token.length > 0
+      ? routes.find(r=>r.token===token)?.id
       : null
   const docs = new Map([['root', root]])
   s.rows = []
@@ -284,7 +279,6 @@ export async function dispatch(db, ctx, b) {
       name: row.draft.displayName,
       at,
     }))
-    view.sharedInvite = sharedKey()
     view.recovery = s.recovery || {}
     view.assets = view.assets.filter((a) => !a.hidden)
     return view

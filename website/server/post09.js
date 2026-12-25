@@ -49,6 +49,11 @@ export function service(q, transaction, local) {
  const rows=await q(`select l.id,l.draft,l.active,l.updated,l.pin as "pinHash",r.relation,s.*,(select messages from responses where owner=l.id) as messages from letters l join recipients r on r.id=l.recipient left join share_links s on s.owner=l.id order by updated desc`)
  for(const r of rows){
  if(r.secret)r.token=seal(r.secret,true)
+ if(local.testLinks && r.draft.access==='public'){
+   r.draft.access='name'
+   r.enabled=true
+   r.token=local.testLinks.get(r.draft.displayName)
+ }
  delete r.secret;delete r.digest;r.rev=1
  }
  const state={rows,assets:await q('select id,owner from media_assets'),settings:{scheduled:false,...(await q("select value from site_settings where id='site'"))[0]?.value}}

@@ -44,7 +44,7 @@ const relations = ["close_friend", "best_friend", "partner"],
     "A Place Called Memory",
     "In Every Universe",
   ];
-let sharedInvite,token,
+let token,
   db,
   rows = [],
   assets = [],
@@ -178,7 +178,7 @@ function login() {
     };
 }
 async function refresh() {
-  ({ sharedInvite, rows, assets, settings, trash = [], recovery = {} } = await call("list"));
+  ({ rows, assets, settings, trash = [], recovery = {} } = await call("list"));
 }
 function list(links = false) {
   $("#panel").innerHTML =
@@ -189,16 +189,16 @@ function list(links = false) {
       "archived",
     ]) +
     '</select></div><div id="entries"></div>';
-  if(links && sharedInvite){
+  if(links){
     const block=document.createElement("section")
     const title=document.createElement("h3")
     title.textContent="จดหมายกลางจากคิน"
     const info=document.createElement("p")
-    info.textContent="ส่งให้คนที่ไม่มีซองส่วนตัว ใครที่ได้รับลิงก์นี้ก็เปิดอ่านได้เมื่อถึงเวลา"
+    info.textContent="หน้าแรกเปิดจดหมายกลางสำหรับทุกคน จดหมายส่วนตัวต้องใช้ลิงก์เฉพาะด้านล่าง"
     const copy=document.createElement("button")
     copy.type="button"
     copy.textContent="คัดลอกลิงก์กลาง"
-    const link=location.origin+"/#guest/"+sharedInvite
+    const link=location.origin+"/"
     copy.onclick=async()=>{
       try{await navigator.clipboard.writeText(link);copy.textContent="คัดลอกแล้ว ✓"}
       catch{window.prompt("คัดลอกลิงก์กลาง",link)}
@@ -702,9 +702,9 @@ function fields() {
     select(
       "access",
       "การเข้าถึง",
-      ["ลิงก์ + ชื่อ", "ลิงก์ + PIN", "ลิงก์ + ชื่อ + PIN", "ค้นด้วยชื่อจากหน้าแรก"],
+      ["ลิงก์ + ชื่อ", "ลิงก์ + PIN", "ลิงก์ + ชื่อ + PIN"],
       d.access,
-      ["name", "pin", "both", "public"],
+      ["name", "pin", "both"],
     ) +
     input("pin", "PIN ใหม่ 4–12 หลัก", "", "password") +
     input("starts", "เริ่มอ่าน (กรุงเทพฯ)", localTime(d.starts), "datetime-local") +

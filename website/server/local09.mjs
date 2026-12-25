@@ -61,5 +61,6 @@ export async function local() {
   return service(q, (fn) => db.transaction((tx) => fn(query(tx))), {
     dir,
     password,
+    testLinks: testing ? new Map(demo.map((d,i)=>[d.displayName,"demo-"+i])) : null,
   })
 }

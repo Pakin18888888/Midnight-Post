@@ -35,7 +35,7 @@ try {
           return t === 'webgl2' ? null : orig.call(this, t, ...args)
         }
       })
-    await page.goto(url)
+    await page.goto(url+'l/demo-0')
     await page.waitForSelector('#loading', { state: 'detached' })
     await page.waitForSelector('canvas')
     const click = async (s) => {
@@ -52,7 +52,7 @@ try {
       for (const row of demo)
         for (const name of row.aliases) {
           const result = await page.request.post(url + 'api/post', {
-            data: { name, op: 'open' },
+            data: { name, op: 'open', token:'demo-'+demo.indexOf(row) },
           })
           assert.equal(result.status(), 200, name)
           assert.equal(
@@ -65,7 +65,7 @@ try {
           (
             await (
               await page.request.post(url + 'api/post', {
-                data: { name, op: 'open' },
+                data: { name, op: 'open', token:'demo-0' },
               })
             ).json()
           ).letter,
@@ -87,6 +87,7 @@ try {
             row.storyMode === 'letter' ? 'cinematic' : 'letter'
           await route.fulfill({ json: data })
         })
+      await page.goto(url+'l/demo-'+i)
       await page.fill('input', i ? row.aliases[0] : '  nUt  ')
       await page.press('input', 'Enter')
       await page.waitForSelector('#open')
@@ -129,12 +130,14 @@ try {
         await page.evaluate(() => performance.memory?.usedJSHeapSize),
       )
     }
+    await page.goto(url+'l/demo-0')
     await page.fill('input', 'Nut')
     await page.press('input', 'Enter')
     await page.waitForSelector('#open')
     await page.reload()
     await page.waitForSelector('input')
     assert.equal(await page.inputValue('input'), '')
+    await page.goto(url+'l/demo-1')
     await page.fill('input', 'Fon')
     await page.press('input', 'Enter')
     await page.waitForSelector('#open')

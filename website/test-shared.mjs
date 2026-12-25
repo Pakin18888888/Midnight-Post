@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { simulation } from "./server/simulation.mjs";
 import fs from "node:fs";
-import { sharedKey, openShared } from "./server/shared.js";
+import { openShared } from "./server/shared.js";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 const db = await simulation([]);
 const req = {
-  invite: sharedKey(),
   op: "shared",
   name: "Test",
   browser: "a".repeat(64),
@@ -17,8 +16,8 @@ assert.deepEqual(
 );
 assert((await db.run({ ...req, token: "private" })).invalid);
 assert((await db.run({ ...req, name: "   " })).invalid);
-assert((await db.run({ ...req, invite: "" })).closed);
-assert((await db.run({ ...req, invite: "x".repeat(43) })).closed);
+
+
 const results = await Promise.all(
   Array.from({ length: 100 }, (_, i) =>
     db.run({ ...req, browser: i.toString(16).padStart(64, "0") }),
@@ -50,13 +49,17 @@ try {
   await admin.click("[data-do=nav6]");
   await admin.getByText("คัดลอกลิงก์กลาง", { exact: true }).click();
   const link = await admin.evaluate(() => navigator.clipboard.readText());
-  assert.ok(
-    link.startsWith(base + "#guest/") && link.length === base.length + 50,
-  );
+  assert.equal(link,base)
+  for(const name of ['Nut','Fon','Dao']){
+    for(const token of ['', 'wrong']){
+      const r=await admin.request.post(base+'api/post',{data:{op:'open',name,token}})
+      assert.equal((await r.json()).letter,undefined)
+    }
+  }
   const normal = await browser.newPage();
   await normal.goto(base);
   await normal.locator("#find").waitFor({ state: "attached", timeout: 6000 });
-  assert.equal(await normal.locator("#find").textContent(), "ตามหาจดหมาย");
+  assert.equal(await normal.locator("#find").textContent(), "เปิดจดหมายจากคิน");
   assert.equal(await normal.locator("#shared").count(), 0);
   console.log("Admin copy + normal homepage OK");
   const visit = async (width, name) => {
@@ -72,7 +75,9 @@ try {
     return p;
   };
   const a = await visit(390, "นัท");
+  assert.equal(await a.locator('h2').innerText(),'ถึงนัท')
   await a.locator("#open").click({ timeout: 5000 });
+  assert.equal(await a.locator('.story em').innerText(),'ถึงคนที่แวะมาคืนนี้')
   for (let i = 0; i < 4; i++) await a.locator("#next").click({ timeout: 4000 });
   await a.locator("#again").waitFor({ timeout: 4000 });
   assert.equal(await a.locator(".responses").count(), 0);

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { sender, year } from "../config.js";
 import { normalize } from "./lookup.js";
 import { seal, unseal } from "./office-box.js";
@@ -35,21 +35,8 @@ function sharedLetter(displayName) {
       "สวัสดีปีใหม่ ขอให้ปีนี้ใจดีกับแกนะ\n\nถ้าปีนี้เราได้เจอกัน มาเล่าให้คินฟังหน่อยนะว่าวันที่แกยิ้มกว้างที่สุดเป็นวันไหน",
   };
 }
-export function sharedKey() {
-  const key = Buffer.from(process.env.MIDNIGHT_ADMIN_KEY || "", "hex");
-  if (key.length !== 32) throw Error("Missing office key");
-  return createHmac("sha256", key)
-    .update("midnight/shared-invite/v1/" + year)
-    .digest("base64url");
-}
 export async function openShared(db, b, clock) {
-  if (
-    typeof b.invite !== "string" ||
-    !/^[-_a-zA-Z0-9]{43}$/.test(b.invite) ||
-    !timingSafeEqual(Buffer.from(b.invite), Buffer.from(sharedKey()))
-  )
-    return { closed: true };
-  if (b.probe === true) return { access: "name" };
+
   if (
     b.token ||
     typeof b.name !== "string" ||

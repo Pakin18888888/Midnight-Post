@@ -67,7 +67,7 @@ try {
   ])
   await p.reload()
   await p.waitForSelector('canvas')
-  await p.goto(url)
+  await p.goto(url+"l/demo-0")
   await p.fill('input', 'Nut')
   await p.press('input', 'Enter')
   await p.click('#open')

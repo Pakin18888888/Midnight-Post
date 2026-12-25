@@ -26,7 +26,7 @@ let current,
   mode,
   token = location.pathname.startsWith('/l/')
     ? location.pathname.slice(3)
-    : location.hash.slice(1)
+    : ''
 const button = (id, label) =>
   '<button id="' + id + '">' + esc(label) + '</button>'
 main.innerHTML =
@@ -189,13 +189,12 @@ function guestId(){
   }
   return guestBrowser
 }
-const shared = location.pathname==='/' && location.hash.startsWith('#guest/')
-const invite=shared?location.hash.slice(7):''
+const shared = location.pathname==='/'
 async function home() {
-  let status = {}
+  let status = {closed: !shared && !token}
   if (token)
     try {
-      status = shared ? await api('shared',{invite,probe:true}) : await api('status', { token })
+      status = await api('status', { token })
     } catch {
       view.innerHTML =
         '<section><p>ติดต่อระบบไม่ได้ ลองใหม่อีกครั้งนะ</p>' +
@@ -235,7 +234,7 @@ async function home() {
     (['pin', 'both'].includes(status.access)
       ? '<input type="password" id="pin" inputmode="numeric" required placeholder="PIN">'
       : '') +
-    (shared?'<small>จดหมายจากคินถึงทุกคน · ใช้ชื่อเล่นที่ยังไม่มีใครใช้ในจดหมายกลาง</small>':'<small style="display:block">เมื่อเปิดอ่าน ผู้ส่งจะเห็นยอดเปิดและรู้ว่าไปถึงหน้าสุดท้ายหรือยัง</small>') +
+    (shared?'<small>จดหมายจากคินถึงทุกคน · พิมพ์ชื่อเล่นของคุณได้เลย</small>':'<small style="display:block">เมื่อเปิดอ่าน ผู้ส่งจะเห็นยอดเปิดและรู้ว่าไปถึงหน้าสุดท้ายหรือยัง</small>') +
     button('find', shared?'เปิดจดหมายจากคิน':'ตามหาจดหมาย') +
     '<p role="alert"></p></form></section>'
   $('#begin').onclick = go
@@ -253,7 +252,7 @@ async function home() {
     if (btn.disabled) return
     btn.disabled = true
     try {
-      const result = shared ? await api('shared',{invite,name:$('input').value,browser:guestId()}) : await api('open', {
+      const result = shared ? await api('shared',{name:$('input').value,browser:guestId()}) : await api('open', {
         name: ask ? $('input').value : '',
         pin: $('#pin')?.value,
         token,
