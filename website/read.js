@@ -511,9 +511,17 @@ function show() {
   if (!long) {
     const touch = $('.read')
     let start
-    touch.ontouchstart = (e) => (start = e.touches[0].clientX)
+    touch.ontouchstart = (e) => {
+      start = e.touches.length === 1 && !e.target.closest('button,dialog,figure')
+        ? {x:e.touches[0].clientX, y:e.touches[0].clientY, scroll:window.scrollY}
+        : null
+    }
+    touch.ontouchcancel = () => { start = null }
     touch.ontouchend = (e) => {
-      const delta = e.changedTouches[0].clientX - start
+      if (!start || e.touches.length) return
+      const delta = e.changedTouches[0].clientX - start.x
+      const dy = e.changedTouches[0].clientY - start.y
+      if (Math.abs(delta) < 1.6 * Math.abs(dy) || Math.abs(window.scrollY-start.scroll)>8) return
       if (delta < -72 && index < d.scenes.length - 1) next()
       if (delta > 72 && index) {
         index--
@@ -588,11 +596,32 @@ function show() {
     if ($('figure')) {
       const zoom = document.createElement('button')
       zoom.textContent = 'ดูรูป'
+      zoom.className = 'scene-photo'
+      zoom.setAttribute('aria-haspopup','dialog')
       zoom.onclick = (e) => {
         e.stopPropagation()
-        zoom.textContent = $('figure').classList.toggle('large')
-          ? 'ย่อรูป'
-          : 'ดูรูป'
+        const dialog = document.createElement('dialog')
+        dialog.className = 'scene-viewer'
+        dialog.setAttribute('aria-label','รูปประจำฉาก')
+        const close = document.createElement('button')
+        close.textContent = 'ปิดรูป'
+        const image = new Image()
+        image.src = scene.querySelector('figure img').src
+        image.alt = scene.querySelector('figure img').alt
+        const caption = scene.querySelector('figcaption').cloneNode(true)
+        dialog.append(close,image,caption)
+        scene.append(dialog)
+        clearTimeout(timer)
+        close.onclick = () => dialog.close()
+        dialog.onclick = ev => { if (ev.target === dialog) dialog.close() }
+        dialog.onclose = () => {
+          dialog.remove()
+          if (!scene.isConnected) return
+          zoom.focus({preventScroll:true})
+          if (s.auto && index < d.scenes.length-1 && !reduced)
+            timer = setTimeout(next,Math.max(2,s.duration || 6)*1000)
+        }
+        dialog.showModal()
       }
       target.append(zoom)
       $('figure').onclick = zoom.onclick

@@ -1117,3 +1117,62 @@ main .read button.picture-hit:hover{outline:1px dashed #fff8}
 .campus-controls button[aria-pressed=true]{color:#fff;background:#285343;border-color:#bdf6d6}
 main:has(.read,.finale) header{position:absolute}
 main .read button.campus-hit{max-width:130px;max-height:100px}
+
+/* Keep photo actions separate from scene navigation, even in narrow previews. */
+main .read, main .finale { overflow: clip }
+main .read .story {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+main .story .scene-photo {
+  display: flex;
+  min-width: 110px;
+  margin: 0 0 24px;
+}
+main .read nav {
+  gap: 16px;
+}
+main .read nav button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.read[data-side=center] .scene-photo { margin-inline: auto }
+.scene-viewer {
+  width: min(92vw, 760px);
+  max-height: 90dvh;
+  padding: 0 16px 16px;
+  border: 1px solid #fff3;
+  border-radius: 22px;
+  background: #100d29;
+  color: #fff5e9;
+  text-align: center;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.scene-viewer::backdrop { background: #060619e8 }
+.scene-viewer img { display:block; margin:auto; max-height: 66dvh }
+.scene-viewer button { position:sticky; top:0; margin:10px auto; background:#29254c }
+html:has(.scene-viewer[open]) { overflow: hidden }
+.read > figure figcaption { overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+@media (max-width:740px) and (orientation:portrait) {
+  main .read .scene-photo { margin-inline:auto }
+  main .read > figure:not(.large) { top:max(13svh, 80px) }
+  main .read:not(:has(article)), main .finale {
+    background:linear-gradient(transparent 31svh,#0b0d2dc9 49svh,#090d27ed 86svh);
+    padding-bottom: max(32px,env(safe-area-inset-bottom));
+  }
+  main .read nav { gap: 16px 12px }
+  main .read nav #next { min-width:0; flex:1 1 160px; font-size:18px; gap:8px }
+  main .read nav #back { padding-inline:12px }
+}
+@media (max-width:359px) and (orientation:portrait) {
+  main .read nav #next { order:-1; flex-basis:100% }
+  main .read nav #close { flex-basis:auto }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  main .read:not(:has(article)), main .finale { padding-top:max(25svh,86px); padding-bottom:32px }
+  main .read[data-side=center]:not(:has(article)) { padding-top:53svh; background:linear-gradient(transparent 30svh,#090e28ee 65svh) }
+  main .read #close {position:static}
+  main .read[data-side=right] {padding-right:max(6vw,env(safe-area-inset-right))}
+  main .read[data-side=left] {padding-left:max(6vw,env(safe-area-inset-left))}
+}
