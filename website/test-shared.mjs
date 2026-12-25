@@ -75,6 +75,7 @@ try {
     return p;
   };
   const a = await visit(390, "นัท");
+  await a.locator('#open').waitFor({timeout:5000})
   assert.equal(await a.locator('h2').innerText(),'ถึงนัท')
   await a.locator("#open").click({ timeout: 5000 });
   assert.equal(await a.locator('.story em').innerText(),'ถึงคนที่แวะมาคืนนี้')
