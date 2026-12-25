@@ -91,7 +91,7 @@ export async function start() {
   document.addEventListener('visibilitychange', visible)
   await sync()
 }
-export function responses(final, ticket) {
+export function responses(final, ticket, sent = {}) {
   if (!ticket) return
   document.querySelectorAll('.replyBox').forEach((el) => el.remove())
   const bar = document.createElement('div')
@@ -108,6 +108,15 @@ export function responses(final, ticket) {
   document.body.append(dialog)
   const form = dialog.querySelector('form'),
     area = form.querySelector('textarea')
+  if (sent.heart) {
+    heart.disabled = true
+    heart.textContent = '♥ ส่งแล้ว'
+    heart.setAttribute('aria-pressed','true')
+  }
+  if (sent.text) {
+    write.disabled = true
+    write.textContent = 'ส่งคำตอบแล้ว'
+  }
   write.onclick = () => dialog.showModal()
   form.lastElementChild.onclick = () => dialog.close()
   async function submit(isHeart) {
@@ -123,6 +132,9 @@ export function responses(final, ticket) {
         !(await api('reply', { ticket, message, heart: isHeart })).ok
       )
         throw Error()
+      if (final.isConnected) {
+        sent[isHeart ? 'heart' : 'text'] = true
+      }
       if (isHeart) {
         heart.textContent = '♥ ส่งแล้ว'
         heart.setAttribute('aria-pressed', 'true')

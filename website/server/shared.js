@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { ticket } from './season.js'
 import { sender, year } from "../config.js";
 import { normalize } from "./lookup.js";
 import { seal, unseal } from "./office-box.js";
@@ -64,7 +65,7 @@ export async function openShared(db, b, clock) {
   // The unique primary key arbitrates concurrent claims, including automatic retries.
   const { error } = await db
     .from("mp_docs")
-    .insert({ k, body: seal({ owner }) });
+    .insert({ k, body: seal({ owner, name }) });
   if (error) {
     if (error.code !== "23505") throw error;
     const old = await db
@@ -73,7 +74,17 @@ export async function openShared(db, b, clock) {
       .eq("k", k)
       .maybeSingle();
     if (old.error || !old.data) throw Error("Guest lookup failed");
-    if (unseal(old.data.body).owner !== owner) return { taken: true };
+    const guest = unseal(old.data.body)
+    if (guest.owner !== owner) return { taken: true }
+    if (!guest.name) {
+      const saved = await db.from('mp_docs').update({body:seal({owner,name})}).eq('k',k)
+      if (saved.error) throw saved.error
+    }
   }
-  return { letter: sharedLetter(name) };
+  const replyTicket = ticket(k, year, owner, owner.slice(0,32))
+  const prior = await db.from('mp_replies').select('body').eq('k',replyTicket.split('.')[2]).eq('owner',k).maybeSingle()
+  if (prior.error) throw prior.error
+  const message = prior.data && unseal(prior.data.body)
+  return { letter: { ...sharedLetter(name), replyTicket,
+    sent: {heart: !!message?.heart, text: !!message?.text} } }
 }

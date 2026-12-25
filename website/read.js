@@ -708,7 +708,7 @@ function finish() {
   window.scrollTo(0,0)
   view.scrollTop=0
   if (preview && current.sandbox) responses(final, 'sandbox')
-  else if (!preview) responses(final, current.replyTicket)
+  else if (!preview) responses(final, current.replyTicket, current.sent)
   final.dataset.world = Math.floor(k / 3)
   $('#again').onclick = $('#close').onclick = reset
   if (!reduced) {

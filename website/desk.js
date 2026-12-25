@@ -46,6 +46,7 @@ const relations = ["close_friend", "best_friend", "partner"],
   ];
 let token,
   db,
+  sharedMessages = [],
   rows = [],
   assets = [],
   settings = {},
@@ -178,7 +179,7 @@ function login() {
     };
 }
 async function refresh() {
-  ({ rows, assets, settings, trash = [], recovery = {} } = await call("list"));
+  ({ rows, sharedMessages = [], assets, settings, trash = [], recovery = {} } = await call("list"));
 }
 function list(links = false) {
   $("#panel").innerHTML =
@@ -369,7 +370,7 @@ async function route(i) {
         )
         .join("");
   }
-  if (!i) stopDashboard = dashboard(panel, rows, call, say, date);
+  if (!i) stopDashboard = dashboard(panel, rows, call, say, date, sharedMessages);
   if ([1, 3, 6].includes(i)) list(i === 6);
   if (i === 2) edit();
   if (i === 4) {

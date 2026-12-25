@@ -3,7 +3,7 @@ import { seal, unseal } from './office-box.js'
 import { year } from '../config.js'
 import { normalize } from './lookup.js'
 import { office, check } from './office.js'
-import { gate } from './season.js'
+import { gate, feedback } from './season.js'
 
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 export const counter = (r) =>
@@ -189,6 +189,7 @@ async function inbox(db, s) {
   const [reads, events, replies, hearts] = await Promise.all(
     ['mp_reads', 'mp_events', 'mp_replies', 'mp_hearts'].map((t) => all(db, t)),
   )
+  const sharedMessages = []
   const stats = new Map(reads.map((r) => [r.k, r]))
   const liked = new Set(hearts.map((r) => r.k))
   const finished = new Set(
@@ -206,6 +207,11 @@ async function inbox(db, s) {
     r.messages ??= []
   }
   for (const d of replies) {
+    if (d.owner.startsWith('guest:')) {
+      const m = unseal(d.body)
+      sharedMessages.push({...m, ...s.flags?.[m.nonce]})
+      continue
+    }
     const r = byId.get(d.owner)
     if (!r) continue
     const message = unseal(d.body)
@@ -215,6 +221,7 @@ async function inbox(db, s) {
   }
   for (const r of s.rows)
     for (const m of r.messages) Object.assign(m, s.flags?.[m.nonce] || {})
+  return sharedMessages
 }
 async function record(db, r, m) {
   const k = m.nonce
@@ -263,9 +270,10 @@ export async function dispatch(db, ctx, b) {
   const { s, docs, save } = ctx
   const r = s.rows[0]
   if (['list', 'summary'].includes(b.op)) {
-    await inbox(db, s)
+    const sharedMessages = await inbox(db, s)
     if (b.op === 'summary')
       return {
+        sharedMessages,
         rows: s.rows.map(({ messages, reads, finished, draft }) => ({
           messages,
           reads,
@@ -274,6 +282,7 @@ export async function dispatch(db, ctx, b) {
         })),
       }
     const [view] = await office(s, b, db)
+    view.sharedMessages = sharedMessages
     view.trash = (s.trash || []).map(({ row, at }) => ({
       id: row.id,
       name: row.draft.displayName,
@@ -353,6 +362,18 @@ export async function dispatch(db, ctx, b) {
       503,
     )
     return { path }
+  }
+  if (['reply','finish'].includes(b.op) && String(b.ticket).startsWith('guest:')) {
+    const id = String(b.ticket).split('.')[0]
+    if (!/^guest:[a-f0-9]{64}$/.test(id) || gate(s.settings).opensAt) return {}
+    if (b.op === 'finish') return {ok:true}
+    const doc = await one(db,id)
+    if (!doc) return {}
+    const guest = unseal(doc.body)
+    const messages = feedback(b,id,year,guest.owner)
+    if (!guest.name || !messages) return {}
+    await record(db,{id},{...messages[0],name:guest.name})
+    return {ok:true}
   }
   if (['reply', 'finish'].includes(b.op) && r) r.messages = []
   if (b.op === 'status' && r?.cap && !gate(s.settings).opensAt) {

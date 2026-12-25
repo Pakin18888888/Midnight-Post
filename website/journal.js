@@ -1,21 +1,22 @@
 import { esc } from './post.js'
 import { normalize } from './server/lookup.js'
-export function dashboard(panel, rows, call, say, date) {
+export function dashboard(panel, rows, call, say, date, sharedMessages = []) {
   const originals = rows
   const host = document.createElement('div')
   panel.prepend(host)
   host.innerHTML =
-    '<details class="inbox"><summary></summary><div class="tools"><select aria-label="กรอง"><option value="">ทั้งหมด</option><option value="fresh">ยังไม่อ่าน</option><option value="favorite">รายการโปรด</option><option value="pinned">ปักหมุด</option></select><select aria-label="ขนาด"><option>ต้นฉบับ</option><option>Story 1080 × 1920</option></select><select aria-label="โทนภาพ"><option>กลางคืน</option><option>ป่าสน</option><option>รุ่งเช้า</option><option>เลือกสีเอง</option></select><input type="color" aria-label="สีท้องฟ้า" value="#614989"><button value="zip">โหลด ZIP</button><button value="grid">รวมภาพ</button></div><div class="feed"></div></details><div class="tools"><button value="test">ซ้อมเปิดจดหมาย</button><button value="clock">ซ้อม 23:59:50</button></div><details><summary>เส้นทางจดหมาย</summary><div class="tracking"></div></details>'
+    '<details class="inbox"><summary></summary><div class="mailSources" role="group" aria-label="ประเภทจดหมาย"><button type="button" data-source="private"></button><button type="button" data-source="shared"></button></div><div class="tools"><select aria-label="กรอง"><option value="">ทั้งหมด</option><option value="fresh">ยังไม่อ่าน</option><option value="favorite">รายการโปรด</option><option value="pinned">ปักหมุด</option></select><select aria-label="ขนาด"><option>ต้นฉบับ</option><option>Story 1080 × 1920</option></select><select aria-label="โทนภาพ"><option>กลางคืน</option><option>ป่าสน</option><option>รุ่งเช้า</option><option>เลือกสีเอง</option></select><input type="color" aria-label="สีท้องฟ้า" value="#614989"><button value="zip">โหลด ZIP</button><button value="grid">รวมภาพ</button></div><div class="feed"></div></details><div class="tools"><button value="test">ซ้อมเปิดจดหมาย</button><button value="clock">ซ้อม 23:59:50</button></div><details><summary>เส้นทางจดหมาย</summary><div class="tracking"></div></details>'
   const q = (s) => host.querySelector(s),
     [filter, size, tint] = host.querySelectorAll('select')
-  let items = [],
+  let shared = false, items = [],
     busy = false
   function draw() {
     const live = rows.filter((r) => r.draft.status === 'published')
-    const all = rows
+    const privateMessages = rows
       .flatMap((r) =>
         (r.messages || []).map((m) => ({ ...m, name: r.draft.displayName })),
       )
+    const all = [...(shared ? sharedMessages : privateMessages)]
       .sort(
         (a, b) =>
           Number(!!b.pinned) - Number(!!a.pinned) ||
@@ -24,11 +25,17 @@ export function dashboard(panel, rows, call, say, date) {
     items = all.filter((m) =>
       filter.value === 'fresh' ? !m.read : !filter.value || m[filter.value],
     )
+    for (const button of host.querySelectorAll('[data-source]')) {
+      const guest = button.dataset.source === 'shared'
+      button.setAttribute('aria-pressed', String(shared === guest))
+      button.textContent = (guest ? 'จดหมายกลาง · ' : 'ส่วนตัว · ') + (guest ? sharedMessages : privateMessages).length
+    }
+    const combined = [...privateMessages,...sharedMessages]
     q('summary').textContent =
       'ข้อความตอบกลับและหัวใจ · ' +
-      all.length +
+      combined.length +
       '  /  ยังไม่อ่าน ' +
-      all.filter((m) => !m.read).length
+      combined.filter((m) => !m.read).length
     q('.feed').innerHTML =
       items
         .map(
@@ -97,8 +104,9 @@ export function dashboard(panel, rows, call, say, date) {
     if (document.hidden || busy || document.querySelector('dialog[open]'))
       return
     try {
-      const next = (await call('summary')).rows
-      if (!busy && JSON.stringify(rows) !== JSON.stringify(next)) {
+      const {rows:next, sharedMessages:guests=[]} = await call('summary')
+      if (!busy && JSON.stringify([rows,sharedMessages]) !== JSON.stringify([next,guests])) {
+        sharedMessages = guests
         rows = next
         draw()
       }
@@ -110,6 +118,12 @@ export function dashboard(panel, rows, call, say, date) {
   host.onclick = async (e) => {
     const b = e.target.closest('button')
     if (!b || busy) return
+    if (b.dataset.source) {
+      shared = b.dataset.source === 'shared'
+      filter.value = ''
+      draw()
+      return
+    }
     const op = b.value,
       m = items[+b.closest('article')?.dataset.j]
     busy = b.disabled = true
@@ -118,7 +132,7 @@ export function dashboard(panel, rows, call, say, date) {
         return await rehearse(originals, call, op)
       if (['pinned', 'read', 'favorite'].includes(op)) {
         await call('flag', { key: m.nonce, field: op, value: !m[op] })
-        for (const r of rows)
+        for (const r of shared ? [{messages: sharedMessages}] : rows)
           for (const item of r.messages || [])
             if (item.nonce === m.nonce) item[op] = !m[op]
         draw()

@@ -26,6 +26,17 @@ const results = await Promise.all(
 assert.equal(results.filter((r) => r.taken).length, 99);
 assert.equal(results.filter((r) => r.letter).length, 1);
 assert((await db.run({ ...req, name: " tＥst " })).taken);
+const ticket = results.find(x=>x.letter).letter.replyTicket
+const send = {op:'reply',ticket, name:'fake'}
+assert(!(await db.run({...send,ticket:ticket+'x',heart:true})).ok)
+await Promise.all([db.run({...send,heart:true}),db.run({...send,message:'hello'})])
+const inbox = await db.run({op:'summary'})
+assert.equal(inbox.sharedMessages.length,1)
+assert.equal(inbox.sharedMessages[0].name,'Test')
+assert.equal(inbox.sharedMessages[0].text,'hello')
+assert(inbox.sharedMessages[0].heart)
+assert.equal(inbox.rows.length,0)
+await assert.rejects(db.run({...send,message:'overwrite'}))
 await db.pg.close();
 console.log("100 concurrent requests, gate and invalid input OK");
 process.env.MIDNIGHT_TEST = "1";
@@ -81,11 +92,35 @@ try {
   assert.equal(await a.locator('.story em').innerText(),'ถึงคนที่แวะมาคืนนี้')
   for (let i = 0; i < 4; i++) await a.locator("#next").click({ timeout: 4000 });
   await a.locator("#again").waitFor({ timeout: 4000 });
-  assert.equal(await a.locator(".responses").count(), 0);
+  await a.click('.responses button:first-child')
+  await a.waitForSelector('.responses [aria-pressed=true]')
+  await a.click('.responses button:nth-child(2)')
+  await a.fill('.replyBox textarea','สวัสดี <b>คิน</b>')
+  await a.click('.replyBox button')
+  await a.waitForSelector('.responses button:nth-child(2):disabled')
+  await admin.click('[data-do=nav0]')
+  await admin.click('.inbox summary')
+  assert.equal(await admin.locator('.inbox article').count(),0)
+  await admin.click('[data-source=shared]')
+  assert.equal(await admin.textContent('.inbox article p'),'สวัสดี <b>คิน</b>')
+  assert.equal(await admin.textContent('.inbox article b'),'นัท ♥')
+  await admin.click('[data-photo]')
+  const download = admin.waitForEvent('download')
+  await admin.click('.replyArt a')
+  const file = await download
+  assert.equal(fs.readFileSync(await file.path()).subarray(1,4).toString(),'PNG')
+  await admin.click('.replyArt button:last-child')
+  await admin.click('[data-source=private]')
+  assert.equal(await admin.locator('.inbox article').count(),0)
+  console.log('Shared responses, separate inbox and PNG OK')
   await a.reload();
   await a.getByLabel("ชื่อเล่น").fill("นัท");
   await a.locator("#find").click();
   await a.locator("#open").waitFor({ timeout: 5000 });
+  await a.click('#open')
+  for (let i=0;i<4;i++) await a.click('#next',{timeout:4000})
+  await a.waitForSelector('.responses button:disabled')
+  assert.equal(await a.locator('.responses button:disabled').count(),2)
   const b = await visit(360, " นัท ");
   await b.getByText(/ลองเติมเลข/).waitFor({ timeout: 4000 });
   await b.screenshot({ path: "../.midnight-local/shared-test.png" });

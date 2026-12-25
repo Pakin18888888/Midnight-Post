@@ -512,3 +512,21 @@ body.desk {
 .desk .rehearse iframe{display:block;width:100%;height:74dvh;border:0}
 .desk .rehearse>button{position:relative;z-index:99999}
 .desk .rehearse::backdrop{background:#08071bce}
+
+.mailSources {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .45rem;
+  margin: 1rem 0;
+}
+.desk .mailSources button {
+  min-height: 44px;
+  padding: .5rem .25rem;
+  white-space: normal;
+  background: #17182e;
+  color: #e1dbfc;
+}
+.desk .mailSources button[aria-pressed=true] {
+  background: #c9b5f4;
+  color: #15132b;
+}
