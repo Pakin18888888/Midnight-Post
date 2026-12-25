@@ -311,7 +311,8 @@ function show() {
       s.preset ?? d.preset ?? { arcade: 0, memory: 3, universe: 6 }[d.theme],
     ),
     long = mode === 'letter'
-  soundtrack(k)
+  const music=s.motif==='clubcode'?[0,2,4,3][index]:s.motif==='legend'&&index===3?3:k
+  soundtrack(music??k)
   canvas.dataset.kind = k
   canvas.dataset.motif = s.motif || d.scenes[0]?.motif || ''
   canvas.dataset.versus = d.scenes[0].versus || ''
@@ -587,12 +588,12 @@ function finish() {
     api('finish', { ticket: current.replyTicket }).catch(() => {})
   clearTimeout(timer)
   canvas.dataset.end = 1
-  canvas.action={still:reduced}
+  canvas.action={still:reduced,launch:canvas.action?.dy?[canvas.action.dx,canvas.action.dy]:null}
   stopMotion()
   const k = +canvas.dataset.kind
   travel = direct(canvas, k, index, current.scenes.length, false, true, reduced)
   $('header span').textContent = '00:00'
-  soundtrack(k, true)
+  soundtrack(canvas.dataset.motif==='clubcode'?2:k, true)
   cue('year', k)
   view.innerHTML =
     '<section class="finale"><em>Happy New Year ' +
@@ -618,6 +619,23 @@ function finish() {
     final.querySelector('nav').before(row)
     if(!reduced)row.animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{delay:i*300,duration:550,fill:'backwards'})
   })
+  const {headline,achievement,danceButton}=current.scenes[0]||{}
+  if(headline||achievement){
+    const el=document.createElement('div')
+    el.className='legend-stats'
+    el.textContent=headline||achievement
+    final.querySelector('h2').after(el)
+  }
+  if(danceButton){
+    const dance=document.createElement('button')
+    dance.textContent=danceButton
+    dance.onclick=()=>{
+      canvas.action.dance=((canvas.action.dance||0)+1+Math.floor(Math.random()*3))%4
+      cue('click',2)
+      if(!reduced)dance.animate([{transform:'rotate(-4deg)'},{transform:'rotate(4deg)'},{transform:'none'}],350)
+    }
+    final.querySelector('nav').before(dance)
+  }
   if(closingLine){
     const note=document.createElement('p')
     note.textContent=closingLine
@@ -668,6 +686,7 @@ function finish() {
     }
     final.querySelector('nav').before(save)
   }
+  window.scrollTo(0,0)
   view.scrollTop=0
   if (preview && current.sandbox) responses(final, 'sandbox')
   else if (!preview) responses(final, current.replyTicket)

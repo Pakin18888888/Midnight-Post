@@ -119,7 +119,7 @@ export function cast(c, take, X, Y, u, t, tools) {
     c.lineWidth = width
     c.stroke()
   }
-  function actor(x, y, female, walk, talk, reach = 0, seat = 0) {
+  function actor(x, y, female, walk, talk, reach = 0, seat = 0, customArms = false) {
     c.save()
     c.translate(x, y)
     if (female) c.scale(-0.94, 0.94)
@@ -148,7 +148,7 @@ export function cast(c, take, X, Y, u, t, tools) {
         : 'M-5 -57Q-13 -52 -10 -29L10 -29L8 -52L3 -57Z',
       ink,
     )
-    line(
+    if (!customArms) line(
       [
         [-6, -51],
         [-11 - step * 5, -40],
@@ -157,7 +157,7 @@ export function cast(c, take, X, Y, u, t, tools) {
       ink,
       4,
     )
-    line(
+    if (!customArms) line(
       [
         [5, -51],
         [11 + step * 5, -40],
