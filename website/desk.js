@@ -210,7 +210,7 @@ function list(links = false) {
             '<section data-id="' +
             r.id +
             '"><h3>' +
-            esc(d.displayName) +
+            esc(d.allowPrivateDisplayName ? d.aliases[0] : d.displayName) +
             " · " +
             esc(d.title || worlds[themes.indexOf(d.theme)]) +
             "</h3><small>" +
@@ -344,7 +344,7 @@ async function route(i) {
             '<section data-id="' +
             r.id +
             '">' +
-            esc(r.draft.displayName) +
+            esc(r.draft.allowPrivateDisplayName ? r.draft.aliases[0] : r.draft.displayName) +
             "　" +
             date(r.updated) +
             btn("edit", "เปิดจดหมาย") +

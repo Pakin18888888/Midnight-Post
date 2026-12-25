@@ -609,6 +609,15 @@ function finish() {
     '</nav></section>'
   const final = $('.finale')
   const {closingLine,endingChoices} = current.scenes[0] || {}
+  const {credits,postCredits,notifications,invite}=current.scenes[0]||{}
+  const extras=[...(credits||[]).map(row=>row.join(' · ')),...(postCredits||[]),...(notifications||[]),invite].filter(Boolean)
+  extras.forEach((text,i)=>{
+    const row=document.createElement('p')
+    row.style.whiteSpace='pre-line'
+    row.textContent=text
+    final.querySelector('nav').before(row)
+    if(!reduced)row.animate([{transform:'translateY(24px)',opacity:0},{transform:'none',opacity:1}],{delay:i*300,duration:550,fill:'backwards'})
+  })
   if(closingLine){
     const note=document.createElement('p')
     note.textContent=closingLine

@@ -40,6 +40,15 @@ export function accents({c,motif,frame:f,z,t,curve,actor,ink,star,line,dot,glow,
  c.fillStyle='#fff1b7'
  if(motif==='project'){
  if(f<1.6){
+ if(f>.68){
+ const x=158-68*curve((f-.68)/.32)
+ actor(x,48,false,0,1,1)
+ c.fillStyle='#ffc86c'
+ c.fillRect(x-36,10,24,24)
+ line([[x-32,10],[x-24,0],[x-16,10]],'#ffc86c',3)
+ dot(x-24,21,4,ink)
+ c.fillStyle='#fff1b7'
+ }
  const minute=Math.floor(1320+f*600)%1440
  c.fillText([Math.floor(minute/60),minute%60].map(n=>String(n).padStart(2,'0')).join(':'),0,-83)
  }else if(f<3.5){

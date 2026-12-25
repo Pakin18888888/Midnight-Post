@@ -96,7 +96,9 @@ export async function office(state, b, db) {
     const d = r.draft;
     if (Date.parse(d.starts) > Date.now()) return [{ starts: d.starts }];
     if (op === "status") return [{ access: d.access }];
-    if (d.access !== "pin" && (!key || !matches(d))) return [{}];
+    const privateName = token && d.access === "name" &&
+      d.allowPrivateDisplayName === true && key === normalize(d.displayName);
+    if (d.access !== "pin" && (!key || !(matches(d) || privateName))) return [{}];
     if (["both", "pin"].includes(d.access)) {
       const [salt, h] = r.pinHash.split(".");
       if (

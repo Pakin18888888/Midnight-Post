@@ -42,6 +42,12 @@ export function controls({ canvas, scene, target, s, last, next, reduced }) {
       status.textContent = item.response || 'ทักกลับแล้ว!'
     }),
   )
+  for(const extra of [s.cut,s.rewind]) if(extra)add(extra.button,()=>steps(extra.message.split('\n')))
+  if(s.gacha)add('หมุนตู้คำอวยพร',()=>steps(s.gacha))
+  if(s.boss)s.boss.choices.forEach((text,i)=>add(text,()=>{
+    action.choice=i
+    steps([s.boss.title+' · '+s.boss.time,['P1 + P2 · ทำงานคู่','HP −10 · SPEED ×2','ENTER ×2'][i],s.boss.result])
+  }))
   if (s.evolution) {
     const slider = document.createElement('input')
     slider.type = 'range'
