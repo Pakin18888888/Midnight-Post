@@ -37,7 +37,7 @@ export async function api(op, data = {}, token = '') {
     }
     if (
       i ||
-      !['gate', 'status', 'open', 'shared', 'list', 'reply', 'finish', 'config'].includes(
+      !['gate', 'status', 'open', 'list', 'reply', 'finish', 'config'].includes(
         op,
       )
     )

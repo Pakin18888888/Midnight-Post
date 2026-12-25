@@ -97,7 +97,7 @@ export function service(q, transaction, local) {
       const ip =
         req.headers['x-vercel-forwarded-for'] || req.socket.remoteAddress
       if(local&&!['login','logout','config'].includes(op)){
- if(!['gate','shared','open','status','reply','finish'].includes(op))check(sessions.has(auth),401)
+ if(!['gate','open','status','reply','finish'].includes(op))check(sessions.has(auth),401)
  adapter??=connectOffice()
  try{return send(await (await adapter).run(b))}catch(e){res.statusCode=e.statusCode||500;return send({})}
  }

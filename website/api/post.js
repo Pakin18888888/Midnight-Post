@@ -1,4 +1,3 @@
-import { openShared } from '../server/shared.js'
 import { clock, load, dispatch } from '../server/store.js'
 
 import { createClient } from '@supabase/supabase-js'
@@ -40,7 +39,6 @@ export default async function handler(req, res) {
     const pub = [
       'reply',
       'finish',
-      'shared',
       'open',
       'status',
       'recover',
@@ -61,7 +59,6 @@ export default async function handler(req, res) {
       await limit(
         op + ':' + ip,
         {
-          shared: 60,
           open: 180,
           status: 240,
           reply: 300,
@@ -73,7 +70,6 @@ export default async function handler(req, res) {
       if (['open', 'status'].includes(op) && b.token)
         await limit(op + ':' + ip + ':' + b.token, op === 'open' ? 20 : 90)
     } else check(auth, 401)
-    if (op === 'shared') return send(await openShared(db,b,clock))
     let ctx = await load(db, b),
       { s, save } = ctx
     const owner = (u) =>
