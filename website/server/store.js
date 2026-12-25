@@ -1,3 +1,4 @@
+import { sharedKey } from './shared.js'
 import { createHash } from 'node:crypto'
 import { seal, unseal } from './office-box.js'
 import { year } from '../config.js'
@@ -283,6 +284,7 @@ export async function dispatch(db, ctx, b) {
       name: row.draft.displayName,
       at,
     }))
+    view.sharedInvite = sharedKey()
     view.recovery = s.recovery || {}
     view.assets = view.assets.filter((a) => !a.hidden)
     return view

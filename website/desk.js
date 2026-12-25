@@ -44,7 +44,7 @@ const relations = ["close_friend", "best_friend", "partner"],
     "A Place Called Memory",
     "In Every Universe",
   ];
-let token,
+let sharedInvite,token,
   db,
   rows = [],
   assets = [],
@@ -178,7 +178,7 @@ function login() {
     };
 }
 async function refresh() {
-  ({ rows, assets, settings, trash = [], recovery = {} } = await call("list"));
+  ({ sharedInvite, rows, assets, settings, trash = [], recovery = {} } = await call("list"));
 }
 function list(links = false) {
   $("#panel").innerHTML =
@@ -189,6 +189,23 @@ function list(links = false) {
       "archived",
     ]) +
     '</select></div><div id="entries"></div>';
+  if(links && sharedInvite){
+    const block=document.createElement("section")
+    const title=document.createElement("h3")
+    title.textContent="จดหมายกลางจากคิน"
+    const info=document.createElement("p")
+    info.textContent="ส่งให้คนที่ไม่มีซองส่วนตัว ใครที่ได้รับลิงก์นี้ก็เปิดอ่านได้เมื่อถึงเวลา"
+    const copy=document.createElement("button")
+    copy.type="button"
+    copy.textContent="คัดลอกลิงก์กลาง"
+    const link=location.origin+"/#guest/"+sharedInvite
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(link);copy.textContent="คัดลอกแล้ว ✓"}
+      catch{window.prompt("คัดลอกลิงก์กลาง",link)}
+    }
+    block.append(title,info,copy)
+    $("#panel").prepend(block)
+  }
   function update() {
     $("#entries").innerHTML =
       rows

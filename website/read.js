@@ -178,11 +178,24 @@ function go() {
     behavior: reduced ? 'instant' : 'smooth',
   })
 }
+let guestBrowser
+function guestId(){
+  if(guestBrowser)return guestBrowser
+  const key='midnight.guest.v1'
+  try{guestBrowser=localStorage.getItem(key)}catch{}
+  if(!/^[a-f0-9]{64}$/.test(guestBrowser)){
+    guestBrowser=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+    try{localStorage.setItem(key,guestBrowser)}catch{}
+  }
+  return guestBrowser
+}
+const shared = location.pathname==='/' && location.hash.startsWith('#guest/')
+const invite=shared?location.hash.slice(7):''
 async function home() {
   let status = {}
   if (token)
     try {
-      status = await api('status', { token })
+      status = shared ? await api('shared',{invite,probe:true}) : await api('status', { token })
     } catch {
       view.innerHTML =
         '<section><p>ติดต่อระบบไม่ได้ ลองใหม่อีกครั้งนะ</p>' +
@@ -222,8 +235,8 @@ async function home() {
     (['pin', 'both'].includes(status.access)
       ? '<input type="password" id="pin" inputmode="numeric" required placeholder="PIN">'
       : '') +
-    '<small style="display:block">เมื่อเปิดอ่าน ผู้ส่งจะเห็นยอดเปิดและรู้ว่าไปถึงหน้าสุดท้ายหรือยัง</small>' +
-    button('find', 'ตามหาจดหมาย') +
+    (shared?'<small>จดหมายจากคินถึงทุกคน · ใช้ชื่อเล่นที่ยังไม่มีใครใช้ในจดหมายกลาง</small>':'<small style="display:block">เมื่อเปิดอ่าน ผู้ส่งจะเห็นยอดเปิดและรู้ว่าไปถึงหน้าสุดท้ายหรือยัง</small>') +
+    button('find', shared?'เปิดจดหมายจากคิน':'ตามหาจดหมาย') +
     '<p role="alert"></p></form></section>'
   $('#begin').onclick = go
   if (!reduced)
@@ -240,12 +253,19 @@ async function home() {
     if (btn.disabled) return
     btn.disabled = true
     try {
-      const result = await api('open', {
+      const result = shared ? await api('shared',{invite,name:$('input').value,browser:guestId()}) : await api('open', {
         name: ask ? $('input').value : '',
         pin: $('#pin')?.value,
         token,
       })
       if (result.waiting) return reset()
+      if(result.taken){
+        const field=$('input')
+        field.focus()
+        field.setSelectionRange(field.value.length,field.value.length)
+        throw Error('ชื่อนี้มีคนใช้แล้ว ลองเติมเลขท้ายชื่อ เช่น '+field.value.trim().slice(0,36)+'2')
+      }
+      if(result.invalid)throw Error('กรอกชื่อเล่นที่มีตัวอักษรหรือตัวเลข ไม่เกิน 40 ตัวอักษรนะ')
       if (!result.letter)
         throw Error(
           'เหมือนว่าจดหมายฉบับนี้กำลังรอใครบางคนอยู่นะ ลองตรวจสอบชื่ออีกครั้งได้ไหม',

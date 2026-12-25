@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { simulation } from "./server/simulation.mjs";
+import fs from "node:fs";
+import { sharedKey, openShared } from "./server/shared.js";
+import { createServer } from "vite";
+import { chromium } from "playwright";
+const db = await simulation([]);
+const req = {
+  invite: sharedKey(),
+  op: "shared",
+  name: "Test",
+  browser: "a".repeat(64),
+};
+assert.deepEqual(
+  await openShared(db.db, req, async () => ({ opensAt: Date.now() + 1000 })),
+  { waiting: true },
+);
+assert((await db.run({ ...req, token: "private" })).invalid);
+assert((await db.run({ ...req, name: "   " })).invalid);
+assert((await db.run({ ...req, invite: "" })).closed);
+assert((await db.run({ ...req, invite: "x".repeat(43) })).closed);
+const results = await Promise.all(
+  Array.from({ length: 100 }, (_, i) =>
+    db.run({ ...req, browser: i.toString(16).padStart(64, "0") }),
+  ),
+);
+assert.equal(results.filter((r) => r.taken).length, 99);
+assert.equal(results.filter((r) => r.letter).length, 1);
+assert((await db.run({ ...req, name: " tＥst " })).taken);
+await db.pg.close();
+console.log("100 concurrent requests, gate and invalid input OK");
+process.env.MIDNIGHT_TEST = "1";
+const server = await createServer({ server: { port: 5256, hmr: false } });
+await server.listen();
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  let errors = [];
+  const base = "http://127.0.0.1:5256/";
+  const admin = await browser.newPage({
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  admin.setDefaultTimeout(12000);
+  await admin.goto(base + "admin/login");
+  await admin.fill("[name=email]", "admin@localhost.test");
+  await admin.fill(
+    "[name=password]",
+    fs.readFileSync("../.midnight-local/test-only/login.txt", "utf8"),
+  );
+  await admin.click(".login button");
+  await admin.click("[data-do=nav6]");
+  await admin.getByText("คัดลอกลิงก์กลาง", { exact: true }).click();
+  const link = await admin.evaluate(() => navigator.clipboard.readText());
+  assert.ok(
+    link.startsWith(base + "#guest/") && link.length === base.length + 50,
+  );
+  const normal = await browser.newPage();
+  await normal.goto(base);
+  await normal.locator("#find").waitFor({ state: "attached", timeout: 6000 });
+  assert.equal(await normal.locator("#find").textContent(), "ตามหาจดหมาย");
+  assert.equal(await normal.locator("#shared").count(), 0);
+  console.log("Admin copy + normal homepage OK");
+  const visit = async (width, name) => {
+    const p = await browser.newPage({
+      viewport: { width, height: 844 },
+      reducedMotion: "reduce",
+    });
+    p.on("pageerror", (e) => errors.push(e.message));
+    await p.goto(link);
+    await p.locator("#begin").click({ timeout: 12000 });
+    await p.getByLabel("ชื่อเล่น").fill(name);
+    await p.locator("#find").click();
+    return p;
+  };
+  const a = await visit(390, "นัท");
+  await a.locator("#open").click({ timeout: 5000 });
+  for (let i = 0; i < 4; i++) await a.locator("#next").click({ timeout: 4000 });
+  await a.locator("#again").waitFor({ timeout: 4000 });
+  assert.equal(await a.locator(".responses").count(), 0);
+  await a.reload();
+  await a.getByLabel("ชื่อเล่น").fill("นัท");
+  await a.locator("#find").click();
+  await a.locator("#open").waitFor({ timeout: 5000 });
+  const b = await visit(360, " นัท ");
+  await b.getByText(/ลองเติมเลข/).waitFor({ timeout: 4000 });
+  await b.screenshot({ path: "../.midnight-local/shared-test.png" });
+  await b.getByLabel("ชื่อเล่น").fill("นัท2");
+  await b.getByLabel("ชื่อเล่น").press("Enter");
+  await b.getByText("ถึงนัท2", { exact: true }).waitFor({ timeout: 4000 });
+  const c = await visit(1280, "เพื่อน");
+  await c.locator("#open").waitFor({ timeout: 5000 });
+  assert.deepEqual(errors, []);
+  console.log("360/390/1280 shared name, retry, ending, same browser OK");
+} finally {
+  await browser.close();
+  await server.close();
+}
